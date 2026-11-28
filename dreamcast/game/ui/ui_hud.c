@@ -369,8 +369,13 @@ static void TimeDigit(UiSpr *d, u32 dig, int orange, s16 x, s16 y) {
     PutSpr(d, x, y, UI_SP_HUD_TL);
 }
 
+/* The clock icon, digits and separators drawn from x span DS x [x - 84, x - 6] (measured on the drawn
+ * pixels: the clock sprite reaches 8 left of its origin, the last digit ends 6 left of x), so the group's
+ * middle is x - TIME_MID. The DS puts x at 0xa8 of its 256-px screen; here the group is centred about the
+ * middle of the viewport (ui_hud_center_ds) instead of a fixed offset from the top-left anchor. */
+#define TIME_MID 45
 static void Hud_DrawTime(HudWork *work) {
-    s16 x = (s16)(work->unk4 + work->time.x + 0xa8);
+    s16 x = (s16)(work->unk4 + work->time.x + (s32)(ui_hud_center_ds() + TIME_MID + 0.5f));
     s16 y = (s16)(work->unk6 + work->time.y + 0x12);
     s16 off = 0;
     s32 px, pq, px2;
@@ -784,6 +789,11 @@ void ui_vs_hud_draw(const DcPlayer *p, u32 frame, int vy, int vh, int rank) {
     ui_cmd_reset();
     Hud_SetRingCount(p ? p->rings : 0);
     Hud_SetTime((s32)frame);
+    if (p) {   /* Stage_Main: the gauge follows the player's tension (Player_In: flag 0x20 while it is at max) */
+        Hud_SetTensionGauge((u16)(p->tension >> 4), 0);
+        Hud_SetTensionMax(p->tension_max);
+        s_hud.flags = p->tension_max != 0 ? (s_hud.flags | 0x20u) : (s_hud.flags & ~0x20u);
+    }
     /* the title card (StageTitleCard) hides the HUD until GO (OAM priority 3, flags 0x10); Battle Play
      * has no title card: rings, time and gauge shown, no lives (8), no score */
     s_hud.oam_prio = 0;

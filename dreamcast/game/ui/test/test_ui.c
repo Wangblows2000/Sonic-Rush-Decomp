@@ -218,7 +218,7 @@ static void test_titlecard_and_hud(void) {
     CHECK(StageTitleCard_IsActive(), "title card created");
     CHECK(!(W.flags & 1), "timer stopped during the title card");
     CHECK(P.pf & 0x200000, "player input locked");
-    for (f = 0; f < 120; f++)
+    for (f = 0; f < 10; f++)
         frame(0, 0);
     dump("titlecard_120");
     for (; f < 240; f++)
@@ -333,6 +333,43 @@ static void test_pause(void) {
         frame(0, 0);
     printf("pause quit: exit after %d frames (fade 0x100/frame)\n", f);
     CHECK(ui_state() == UI_EXIT && ui_exit_kind() == UI_EXIT_QUIT, "quit to map");
+    /* native RESTART entry: CONTINUE / RESTART / GO BACK */
+    {
+        unsigned char mask[64 * 8];
+        memset(mask, 1, sizeof mask);
+        ui_pause_set_restart_label(mask, 56, 8);
+        ui_stage_start(0, 0, 0);
+        G.stage_new = 0;
+        run_until_timer(600);
+        for (f = 0; f < 120; f++)
+            frame(0, 0);
+        frame(IN_START, 0);
+        t = W.frame;
+        for (f = 0; f < 40; f++)
+            frame(0, 0);
+        CHECK(ui_is_paused() && W.frame == t, "3-entry pause open, frozen");
+        frame(IN_START, 0);
+        CHECK(!ui_is_paused(), "3-entry pause: START resumes");
+        frame(0, 0);
+        frame(IN_START, 0);
+        frame(IN_DOWN, 0);
+        frame(IN_JUMP, 0); /* RESTART */
+        for (f = 0; f < 40 && ui_state() != UI_EXIT; f++)
+            frame(0, 0);
+        CHECK(ui_state() == UI_EXIT && ui_exit_kind() == UI_EXIT_RESTART, "pause RESTART exits with the restart kind (%d)", ui_exit_kind());
+        ui_stage_start(0, 0, 0);
+        run_until_timer(600);
+        for (f = 0; f < 120; f++)
+            frame(0, 0);
+        frame(IN_START, 0);
+        frame(IN_DOWN, 0);
+        frame(IN_DOWN, 0);
+        frame(IN_JUMP, 0); /* GO BACK */
+        for (f = 0; f < 40 && ui_state() != UI_EXIT; f++)
+            frame(0, 0);
+        CHECK(ui_state() == UI_EXIT && ui_exit_kind() == UI_EXIT_QUIT, "3-entry pause: GO BACK quits to the map");
+        ui_pause_set_restart_label(NULL, 0, 8);
+    }
 }
 
 static int layer_box(int layer, int screen, float *x0, float *y0, float *x1, float *y1);

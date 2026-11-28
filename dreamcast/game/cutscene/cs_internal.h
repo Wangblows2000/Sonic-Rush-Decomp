@@ -209,6 +209,8 @@ typedef struct {
     const CsAnimSet *mat[3];   /* Model_SetAnimation slots 1 colour (.dcc), 2 pattern (.dcp), 3 SRT (.dct) */
     int mat_idx;               /* animation index in them (the model's index in its archive) */
     float frame;           /* Model_Animate frame (loops over the animation) */
+    u8 noloop;             /* no loop flag (Model_AnimateMdl flags & 4): `frame` keeps counting and every
+                            * animation holds its own last frame (PlayerDemo scenes) */
     float scale[3], rot[9], trans[3];
     u8 alpha;
     u8 hidden;

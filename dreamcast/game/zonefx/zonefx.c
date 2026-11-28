@@ -98,7 +98,10 @@ static s16 s_rcnt[2];
 static u8 s_alarm_add[2], s_alarm_sub[2];
 /* Zone2: CyclePalette counter (w+0x8b8), water row */
 static s16 s_cycle;
-static int s_water_row = 192;
+/* first tinted row of the window in DS rows: negative / past 192 where the wider single-player view
+ * (rows above / below the DS window) holds the water line, ZFX_NO_WATER = no water */
+#define ZFX_NO_WATER 0x7fff
+static int s_water_row = ZFX_NO_WATER;
 /* ZoneBg: work (frame counter w+0, band positions, band rows), the window screen */
 static u32 s_t;
 static s32 s_ax, s_ay, s_bx, s_by, s_cx, s_cy;
@@ -614,12 +617,12 @@ static void zone_fx_update(void) {
                 p[j] = p[j + 1];
             p[j] = (u16)((t & 0x7fff) | (p[j] & 0x8000));
         }
-        s_water_row = camera_window_split_y();
+        s_water_row = camera_window_split_raw();
         if (!(g_obj_camera[0].flags & 0x1000000) || (g_obj_camera[0].flags & 0x2000000))
-            s_water_row = 192;        /* state 3: no water */
+            s_water_row = ZFX_NO_WATER;   /* state 3: no water */
         /* the OBJ palette rows 2..15 tinted below the line (QueueTintedPalettes: 0x5000240..) */
         if (objects_set_water_tint)
-            objects_set_water_tint(s_water_row < 192 ? (float)g_obj_camera[0].water : 1e9f, ZFX_TINT_ARGB);
+            objects_set_water_tint(s_water_row != ZFX_NO_WATER ? (float)g_obj_camera[0].water : 1e9f, ZFX_TINT_ARGB);
         break;
     }
     default:
@@ -646,9 +649,9 @@ void zonefx_update(void) {
     zone_bg_update();
     if (s_view_only) {   /* Battle Play, second camera: its own water row only */
         if (s_fx_kind == 2) {
-            s_water_row = camera_window_split_y();
+            s_water_row = camera_window_split_raw();
             if (!(g_obj_camera[0].flags & 0x1000000) || (g_obj_camera[0].flags & 0x2000000))
-                s_water_row = 192;
+                s_water_row = ZFX_NO_WATER;
         }
         return;
     }
@@ -680,7 +683,9 @@ void zonefx_view_load(const void *src) {
 void zonefx_set_view_only(int on) { s_view_only = on; }
 
 const ZfxLine *zonefx_lines(void) { return s_lines; }
-int zonefx_water_row(void) { return s_fx_kind == 2 ? s_water_row : 192; }
+int zonefx_water_row(void) {
+    return s_fx_kind == 2 ? (s_water_row < 0 ? 0 : s_water_row > 192 ? 192 : s_water_row) : 192;
+}
 const uint16_t *zonefx_palette(int which) { return s_show[which & 3]; }
 u32 zonefx_palette_updates(void) { return s_pal_writes; }
 
@@ -723,7 +728,7 @@ void zonefx_init(struct Level *lv, int zone, int act) {
     s_rcnt[0] = s_rcnt[1] = 0;
     s_alarm_add[0] = s_alarm_add[1] = s_alarm_sub[0] = s_alarm_sub[1] = 0;
     s_cycle = 0;
-    s_water_row = 192;
+    s_water_row = ZFX_NO_WATER;
     s_z3b = 0;
     s_bg_kind = bg_kind_of(zone, act);
     s_fx_kind = fx_kind_of(zone, act);
@@ -835,13 +840,13 @@ void zonefx_commit_palettes(void) {
 void zonefx_draw_bg(float z) {
     if (!s_on || !s_lv)
         return;
-    level_draw_bg_lines(s_lv, (const LevelBgLine *)s_lines, s_fx_kind == 2 ? s_water_row : 192, ZFX_TINT_ARGB, z);
+    level_draw_bg_lines(s_lv, (const LevelBgLine *)s_lines, s_fx_kind == 2 ? s_water_row : ZFX_NO_WATER, ZFX_TINT_ARGB, z);
 }
 
 void zonefx_draw_layer(int layer, int list, float z) {
     if (!s_on || !s_lv)
         return;
-    if (s_fx_kind == 2 && s_water_row < 192)
+    if (s_fx_kind == 2 && s_water_row != ZFX_NO_WATER)
         level_draw_layer_split(s_lv, layer, (pvr_list_t)list, z, g_cam_y + g_view_row_ofs + s_water_row, ZFX_TINT_ARGB);
     else
         level_draw_layer(s_lv, layer, (pvr_list_t)list, z);
@@ -864,7 +869,7 @@ static void water_surface(void) {
             s_wspr_ok = 1;
         }
     }
-    if (!s_wspr_ok || s_water_row >= 192 + 3 || !(g_obj_camera[0].flags & 0x1000000))
+    if (!s_wspr_ok || s_water_row == ZFX_NO_WATER || !(g_obj_camera[0].flags & 0x1000000))
         return;
     spr_process(&s_wspr, NULL, NULL);
     img = spr_image(&s_wspr);

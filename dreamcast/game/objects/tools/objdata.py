@@ -212,6 +212,8 @@ SLOTS += [
     # Battle Play (src/game/VsMode): EffVs / EffVsSlowdown / Confusion / TensionDrain / TensionMax, FixVs* icons
     ("EFF_VS", "act_com", "act/ac_eff_vs.bac", "act/ac_eff_vs.bac"),
     ("FIX_VS", "act_com", "act/ac_fix_vs.bac", "act/ac_fix_vs.bac"),
+    # EffSpecial (data_ov000_02366f30): the special ring's electric effect
+    ("EFF_SPECIAL", "act_com", "act/ac_eff_special.bac", "act/ac_eff_special.bac"),
 ]
 ID_LEN = 48
 N_STAGES = 27

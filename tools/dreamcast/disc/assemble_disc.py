@@ -203,7 +203,7 @@ def assemble(root, out, first_read, coverage_exe=None, routes_exe=None):
             D.model(Path(f).name)
     for f in ("mod__gmk_rope_c__gmk_rope_c01.dcm mod__gmk_rope_c__gmk_rope_c02.dcm mod__gmk_wheel__gmk_wheel.dcm "
               "mod__gmk_hand__gmk_hand.dcm mod__gmk_table__gmk_table.dcm mod__gmk_slide__gmk_slide.dcm "
-              "mod__gmk_crane__gmk_crane.dcm mod__gmk_glider__gmk_glider.dcm").split():
+              "mod__gmk_crane__gmk_crane.dcm mod__gmk_glider__gmk_glider.dcm mod__eff_barrier__eff_barrier.dcm").split():
         D.model(f)
     # 3D BAC sprites
     for sp in ("act__ac_itm_ring3d act__ac_eff_water_3d act__ac_ene_eggpawn3d act__ac_ene_egg_bishop3d act__ac_gmk_rock_3 "

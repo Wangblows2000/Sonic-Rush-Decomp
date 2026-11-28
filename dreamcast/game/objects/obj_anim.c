@@ -237,8 +237,8 @@ void obj_draw2d_ex(s32 x, s32 y, Obj *o, ObjSprite *s) {
     }
     s->screen = (u8)(!(W.objmgr & 4) || (f & 0x80));
     if (!(f & 0x2000)) {
-        s->x = (s16)(x >> 8);
-        s->y = (s16)(y >> 8);
+        s->x = x >> 8;
+        s->y = y >> 8;
     }
     if (o != NULL) {
         s->x += o->h.shake_x;

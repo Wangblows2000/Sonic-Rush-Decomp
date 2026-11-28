@@ -222,7 +222,7 @@ static void bg_strip_zoom(const Level *lv, float a, float b, int r0, int ty0, in
 static void bg_lines_zoom(const Level *lv, const LevelBgLine *lines, int alt_row, uint32_t alt_argb, float z)
 {
     const float rh = g_view_h / 192.0f;
-    const float split = alt_row < 192 ? (float)(g_view_row_ofs + alt_row) / g_bg_zoom : 1.0e9f;   /* in DS rows */
+    const float split = alt_row < 0x7fff ? (float)(g_view_row_ofs + alt_row) / g_bg_zoom : 1.0e9f;   /* in DS rows */
     int r, r0, cur = -1, mask = lv->bg_h - 1;
     for(r0 = 0; r0 < 192; r0 = r) {
         int x = lines[r0].x & 0x1ff, y = lines[r0].y & 0x1ff, ty0 = (r0 + y) & mask;

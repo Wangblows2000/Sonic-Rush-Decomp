@@ -57,7 +57,12 @@ The split screen follows Sonic 2's VS mode (`src/main.c run_vs_stage`):
 - **Fades:** death, warp and goal fades apply per viewport.
 - **Start:** the original title card ("Ready? / GO!") over the whole screen; the race clock and
   both players start at GO.
-- **Pause:** Start pauses; B while paused ends the race and opens the results.
+- **Pause:** START of either player pauses (the world, race clock, effects and object sounds freeze; the
+  stage music keeps playing, as on the DS) and opens the pause menu (native, `ui_vs_pause_*` in
+  `ui/ui_pause.c`; the DS has none in Vs): CONTINUE, RESTART, QUIT, in the story pause's sprites. The
+  player who pressed START controls it (D-pad, A to choose, START / B to continue). RESTART runs the
+  same match again from the title card; QUIT ends the race and opens the results scene, whose menu
+  leads to the Battle Play menus (rematch, change character / act, title).
 - **Objects:** 8 spawn views (the DS screen pair plus the wide window for each player).
   Objects, item boxes and rings are shared, as the DS synchronised them (event 2, the two-player
   RingManager).

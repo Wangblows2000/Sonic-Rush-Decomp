@@ -144,6 +144,14 @@ static void cd_sfx(s32 arc, s32 id) {
     if (g_ui_hooks.sfx)
         g_ui_hooks.sfx(g_ui_hooks.ctx, arc, id);
 }
+static void cd_sfx_h(s32 arc, s32 id) {
+    if (g_ui_hooks.sfx_handle)
+        g_ui_hooks.sfx_handle(g_ui_hooks.ctx, arc, id);
+}
+static void cd_sfx_stop(void) {
+    if (g_ui_hooks.sfx_stop)
+        g_ui_hooks.sfx_stop(g_ui_hooks.ctx);
+}
 static void cd_voice(s32 arc, s32 id) {
     if (g_ui_hooks.voice)
         g_ui_hooks.voice(g_ui_hooks.ctx, arc, id);
@@ -357,7 +365,7 @@ static void ClearDemoScore_State_RevealTotal(CdWork *w, CdScore *o) {
         o->fn = ClearDemoScore_State_WaitRank;
         o->unk4 = 0;
         w->flags |= 0x400000;
-        /* NNS_SndPlayerStopSeq(roll sound) */
+        cd_sfx_stop();   /* NNS_SndPlayerStopSeq(w->unk1634, 0) */
         cd_sfx(w->unk1630, 2);
     }
     k = 6 - n;
@@ -385,7 +393,7 @@ static void ClearDemoScore_State_ShowTotal(CdWork *w, CdScore *o) {
         o->fn = ClearDemoScore_State_RollTotal;
         o->unk4 = 0;
         w->flags |= 0x4000;
-        cd_sfx(w->unk1630, 1);
+        cd_sfx_h(w->unk1630, 1);   /* roll on the unk1634 handle */
     }
 }
 static void ClearDemoScore_State_SlideIn(CdWork *w, CdScore *o) {
@@ -415,6 +423,7 @@ static void ClearDemoScore_SkipRows(CdWork *o) {
     CdScore *s = &o->obj274;
     s->unk4 = 0;
     o->flags |= 0xf000;
+    cd_sfx_stop();
     for (i = 0; i <= 4; i++) {
         s->pos[i].x = 0x56000;
         s->unk38[i] = 0x1000;
@@ -624,7 +633,7 @@ static void ClearDemoTA_State_WaitRank(CdWork *w, CdScore *o) {
         o->fn = ClearDemoTA_State_StampRank;
         o->unk4 = 0;
         w->flags |= 0x10000;
-        /* NNS_SndPlayerStopSeq(unk1634): the roll SE handle */
+        cd_sfx_stop();   /* NNS_SndPlayerStopSeq(unk1634): the roll SE handle */
         rank_voice_ta(w);
         o->unkBB = 1;
     }
@@ -649,7 +658,7 @@ static void ClearDemoTA_State_SlideIn(CdWork *w, CdScore *o) {
     if (n == 3 && o->unk38[n - 1] == 0x1000) {
         o->fn = ClearDemoTA_State_WaitRank;
         o->unk4 = 0x96;
-        cd_sfx(w->unk1630, 2);   /* on the unk1634 handle */
+        cd_sfx_h(w->unk1630, 2);   /* on the unk1634 handle */
         w->flags |= 0x400000;
     }
 }
@@ -664,10 +673,11 @@ static void ClearDemoTA_SkipRows(CdWork *o) {
     }
     s->fn = ClearDemoTA_State_WaitRank;
     s->unk4 = 0x96;
-    cd_sfx(o->unk1630, 2);
+    cd_sfx_h(o->unk1630, 2);
 }
 static void ClearDemoTA_SkipToRank(CdWork *w) {
     CdScore *o = &w->obj274;
+    cd_sfx_stop();
     w->flags |= 0x10000;
     o->unkA4 = 0x50000;
     o->unkA8 = 0x7c000;

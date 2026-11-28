@@ -98,6 +98,8 @@ static uint8_t s_buf[SND_STREAM_BUFFER_MAX_ADPCM * 2] __attribute__((aligned(32)
  * polls over 100 ms, poll errors, short reads, underruns, ring low-water mark */
 static int s_trace;
 static uint32_t s_low = AUDIO_RING_BYTES;
+static volatile int s_once, s_eof;
+static uint64_t s_eof_t;     /* no loop points (a jingle): play to the end of the file once */
 static volatile int s_dry;              /* underrun seen: poll thread stops the stream */
 uint32_t audio_stream_bytes(void) { return s_streamed; }
 uint32_t audio_stream_loops(void) { return s_loops; }
@@ -177,6 +179,7 @@ static uint32_t fill_ring(uint32_t max)
         uint32_t room = s_ringl - ring_used(), at, n, fpos, blk, skip, first, avail;
         int r, L;
         if(room == 0) break;
+        if(s_pos >= end && s_once) { s_eof = 1; break; }
         if(s_pos >= end) {
             s_pos = s_loop_start_b < end ? s_loop_start_b : 0;
             s_loops++;
@@ -230,7 +233,9 @@ static void *stream_cb(snd_stream_hnd_t hnd, int req, int *got)
     if(req > (int)sizeof(s_buf)) req = sizeof(s_buf);
     req &= ~31;
     n = (uint32_t)req < avail ? (uint32_t)req : avail & ~31u;
-    if(n < (uint32_t)req) {
+    if(n < (uint32_t)req && s_eof) {   /* end of a one-shot track: the rest of this block silent, then stop */
+        s_dry = 1;
+    } else if(n < (uint32_t)req) {
         s_underruns++; s_dry = 1;
         if(s_trace) printf("strm underrun (layer %d): %lu of %d bytes in ring\n", L, (unsigned long)avail, req);
     }
@@ -239,6 +244,7 @@ static void *stream_cb(snd_stream_hnd_t hnd, int req, int *got)
     memcpy(s_buf, ring + at, first);
     if(n > first) memcpy(s_buf + first, ring, n - first);
     s_rd[L] += n;
+    if(s_eof && n < (uint32_t)req) { memset(s_buf + n, 0, (size_t)req - n); n = (uint32_t)req; }
     if(s_wr - s_rd[L] < s_low) s_low = s_wr - s_rd[L];
     if(L == 0) s_streamed += n;
     *got = (int)n;
@@ -478,7 +484,7 @@ static int k_holds(file_t f)
 static void music_close_locked(void)   /* s_lock held */
 {
     music_destroy_streams();
-    s_restart = 0; s_dry = 0; s_kick = 0; s_mstop = 0;
+    s_restart = 0; s_dry = 0; s_kick = 0; s_mstop = 0; s_eof = 0; s_eof_t = 0;
     mutex_lock(&s_flock);
     if(s_fd != FILEHND_INVALID) {
         if(!k_holds(s_fd)) fs_close(s_fd);   /* else kept (KSlot) for a later start */
@@ -539,7 +545,11 @@ static void *stream_thread(void *arg)
         uint64_t t0 = timer_ms_gettime64(), t1, u0 = timer_us_gettime64();
         int r = 0, L, i;
         mutex_lock(&s_lock);
-        if(s_hnd[0] != SND_STREAM_INVALID && s_dry) {
+        if(s_hnd[0] != SND_STREAM_INVALID && s_dry && s_eof) {
+            /* one-shot track finished: the AICA buffer (0.5 s) still holds its tail; stop after it, no restart */
+            if(!s_eof_t) s_eof_t = t0 ? t0 : 1;
+            else if(t0 - s_eof_t > 700) { music_destroy_streams(); s_dry = 0; }
+        } else if(s_hnd[0] != SND_STREAM_INVALID && s_dry) {
             /* underrun: silence now, restart from the top of the file once the ring is refilled */
             music_destroy_streams();
             mutex_lock(&s_flock);
@@ -548,7 +558,7 @@ static void *stream_thread(void *arg)
             s_restart = 1;
             if(s_trace) printf("strm stopped after underrun, restarting from the top\n");
         }
-        if(s_hnd[0] == SND_STREAM_INVALID && s_restart && s_wr - s_rd[0] >= (s_nl > 1 ? s_ringl / 2 : AUDIO_RESTART) && (s_kick || s_read_ms < 300)) {
+        if(s_hnd[0] == SND_STREAM_INVALID && s_restart && (s_eof || s_wr - s_rd[0] >= (s_nl > 1 ? s_ringl / 2 : AUDIO_RESTART)) && (s_kick || s_read_ms < 300)) {
             if(s_trace) printf("strm start: %d layer(s), ring %lu B, %s\n", s_nl, (unsigned long)(s_wr - s_rd[0]), s_kick ? "game loop running" : "disc idle");
             s_dry = 0; s_restart = 0;
             int pc[2 * MAXL], np = 2 * s_nl, i2;
@@ -772,6 +782,7 @@ int audio_music_play_layers(const char *path, uint32_t loop_start, uint32_t loop
      * (wav2adpcm -i nibble interleave) */
     s_loop_start_b = s_stereo ? loop_start : loop_start / 2;
     s_loop_end_b = s_stereo ? loop_end : loop_end / 2;
+    s_once = loop_end == 0; s_eof = 0; s_eof_t = 0;
     s_pos = 0; s_wr = s_rd[0] = s_rd[1] = 0; s_low = s_ringl; s_dry = 0;
     s_read_ms = 1000; s_kick = 0;
     if(!s_lyr_block) fs_seek(s_fd, s_data_off, SEEK_SET);

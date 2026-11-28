@@ -353,6 +353,9 @@ void ui_space_set(int space, float dst_x, float dst_y, float src_x, float src_y,
     s_space[i].sy = src_y;
     s_space[i].k = k;
 }
+/* DS x (in the top-left anchor's space) of the middle of the HUD's drawing area: what a centred HUD
+ * element (the timer) is laid about, whatever the viewport (full screen, a Battle Play half) */
+float ui_hud_center_ds(void) { return 0.5f * (float)(s_safe_x1 - s_safe_x0) / HUD_K; }
 void ui_hud_metrics(int *k, int *x0, int *y0, int *x1, int *y1) {
     *k = s_hud_k;
     *x0 = s_safe_x0;
@@ -417,7 +420,7 @@ static void xform(int space, float x, float y, float *ox, float *oy, float *k) {
     case UI_SP_HUD_TC:
         /* DS x 128 = screen centre; DS y 0 = under the HUD's top row (24 DS px) */
         *k = HUD_K;
-        *ox = 320.0f + (x - 128.0f) * *k;
+        *ox = 0.5f * (float)(s_safe_x0 + s_safe_x1) + (x - 128.0f) * *k;
         *oy = s_safe_y0 + (24.0f + y) * *k;
         break;
     case UI_SP_NAVI_B:

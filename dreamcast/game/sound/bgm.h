@@ -64,6 +64,8 @@ void bgm_pause_players(int on);                              /* PauseMenu: NNS_S
 /* ---- hooks (signatures of g_ui_hooks / g_boss_hooks / special_hooks / g_obj_hooks.effect) ---- */
 void bgm_ui_music_hook(void *ctx, int32_t id);               /* ClearDemo / GameOver: sys music (+ the ClearDemo SE bank), -1 stop all */
 void bgm_ui_music_pause_hook(void *ctx, int on);
+void bgm_ui_sfx_handle_hook(void *ctx, int32_t arc, int32_t id);   /* on ClearDemo's handle (unk1634) */
+void bgm_ui_sfx_stop_hook(void *ctx);                              /* NNS_SndPlayerStopSeq(unk1634, 0) */
 void bgm_ui_sfx_hook(void *ctx, int32_t arc, int32_t id);   /* Sound_PlaySeqArcEx(0, arc, id) */
 void bgm_boss_music_hook(void *ctx, int32_t seq);            /* Sound_PlaySeq(0, seq) in the boss SDAT */
 void bgm_boss_music_stop_hook(void *ctx);                    /* NNS_SndPlayerStopSeqAll(0) */

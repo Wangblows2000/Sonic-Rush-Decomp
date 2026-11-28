@@ -54,6 +54,12 @@ MnLayer3D g_mn_3d;
 
 void mn_3d_reset(void) { s_ninst = 0; }
 int mn_3d_count(void) { return s_ninst; }
+int mn_3d_count_e(int engine) {
+    int i, n = 0;
+    for (i = 0; i < s_ninst; i++)
+        n += s_inst[i].engine == engine;
+    return n;
+}
 
 static int load_file_into(const char *name, u8 **buf, u32 *size) {
     char p[160];
@@ -163,14 +169,18 @@ void mn_3d_add_zonemap_char(int chara, s32 x, s32 y, u16 rot_y, int set, int jid
 
 /* the depth gap the 3D layer has in the menus' TR order: [z0, z1] (menus_draw_tr adds
  * MN_3D_GAP at the MNQ_3D marker); 0 when the layer is not in this frame's composition */
-int mn_3d_band(float *z0, float *z1) {
+int mn_3d_band(int engine, float *z0, float *z1) {
     const MnDraw *s;
-    int n = mn_sorted(&s), i;
+    int n = mn_sorted(&s), i, gaps = 0;
     for (i = 0; i < n; i++)
         if (s[i].q->kind == MNQ_3D) {
-            *z0 = 10.0f + 0.005f * (float)i + 0.001f;
-            *z1 = *z0 + MN_3D_GAP - 0.002f;
-            return 1;
+            if (s[i].q->engine == engine) {
+                /* every earlier marker has left its own gap in the depth order (mn_draw.c) */
+                *z0 = 10.0f + 0.005f * (float)i + 0.001f + MN_3D_GAP * (float)gaps;
+                *z1 = *z0 + MN_3D_GAP - 0.002f;
+                return 1;
+            }
+            gaps++;
         }
     return 0;
 }
@@ -252,7 +262,7 @@ void menus_draw_list(int list) {
     float z0, z1;
     int i, k;
     const MnRegion *rg;
-    if (s_ninst == 0 || !g_mn_3d.on || !mn_3d_band(&z0, &z1) || !(rg = region_of(g_mn_3d.engine)))
+    if (s_ninst == 0 || !g_mn_3d.on)
         return;
     for (i = 0; i < s_ninst; i++) {
         const MnModelDesc *in = &s_inst[i];
@@ -263,7 +273,7 @@ void menus_draw_list(int list) {
         dcm_lights_t l;
         dcm_draw_opts_t o;
         float zn, zf, cn, cf, sy, cy;
-        if (!m || !m->hdr)
+        if (!m || !m->hdr || !mn_3d_on(in->engine) || !mn_3d_band(in->engine, &z0, &z1) || !(rg = region_of(in->engine)))
             continue;
         {   /* the global polygon attributes and material colours */
             dcm_material_t *mat = (dcm_material_t *)m->materials;

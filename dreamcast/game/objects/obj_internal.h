@@ -268,6 +268,7 @@ void Player_Action_Grind(DcPlayer *w);
 dcp_bool Player_CheckStartGrind(DcPlayer *w);
 void Player_FindHomingTarget(DcPlayer *w);
 void Player_GiveMagnet(DcPlayer *w);
+void Player_GiveBarrier(DcPlayer *w);       /* obj_pgimmick.c: pf flag + the shield model views */
 void Player_Action_GimmickLaunch(DcPlayer *w, s16 vx, s16 vy);
 void obj_player_effect(DcPlayer *p, s32 fx, s32 a, s32 b);              /* obj_peffect.c: Eff* for DCP_FX_* */
 void obj_player_effect_hook(DcPlayer *p, s32 fx, s32 a, s32 b);           /* AttackHitbox_Create (boost) */

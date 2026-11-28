@@ -475,6 +475,10 @@ void bgm_ui_music_hook(void *ctx, int32_t id)
 }
 void bgm_ui_music_pause_hook(void *ctx, int on) { (void)ctx; bgm_pause_players(on); }
 void bgm_ui_sfx_hook(void *ctx, int32_t arc, int32_t id) { (void)ctx; Sound_PlaySeqArcEx(NULL, arc, id); }
+/* ClearDemo's own handle (w->unk1634: NNS_SndHandleInit in ClearDemo_Create): the looping tally roll */
+static SoundHandle s_cd_handle;
+void bgm_ui_sfx_handle_hook(void *ctx, int32_t arc, int32_t id) { (void)ctx; Sound_PlaySeqArcEx(&s_cd_handle, arc, id); }
+void bgm_ui_sfx_stop_hook(void *ctx) { (void)ctx; if(s_cd_handle.player) NNS_SndPlayerStopSeq(&s_cd_handle, 0); }
 void bgm_boss_music_hook(void *ctx, int32_t seq) { (void)ctx; bgm_play(NULL, seq); }
 void bgm_boss_music_stop_hook(void *ctx)
 {

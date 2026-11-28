@@ -3107,7 +3107,9 @@ static inline __attribute__((always_inline)) int draw_strips(const dctx_t *X, co
 #define PSLOT_FILL(P, v) (dcm_dc_cfills ? pslot_fill(X, P, v) : dcm_asm_pslot(&A, P, v))
 #define LIT_FILL(N, v) (dcm_dc_cfills ? lit_fill(X, N, v) : dcm_asm_lslot(&A, N, v, 1))
 #define NSLOT_FILL(N, v) (dcm_dc_cfills ? nslot_fill_x(X, N, v) : dcm_asm_lslot(&A, N, v, 0))
-    if (!ENV && !dcm_host_emit && !dcm_dc_cfills) {
+    /* (a colour shift - dcm_set_color_shift - goes out through submit(): the emitters below write the vertices
+     * themselves, without the offset colour) */
+    if (!ENV && !dcm_host_emit && !dcm_dc_cfills && !g_shift_on) {
         /* slots filled on the way, in submission order; strips crossing the near plane come back here */
         emit_t E;
         A.front = FRONT;
@@ -3222,7 +3224,7 @@ static inline __attribute__((always_inline)) int draw_strips(const dctx_t *X, co
         }
     }
 #ifdef _arch_dreamcast
-    if (!dcm_host_emit) {
+    if (!dcm_host_emit && !g_shift_on) {
         emit_t E;
         E.st0 = st0;
         E.st1 = st1;

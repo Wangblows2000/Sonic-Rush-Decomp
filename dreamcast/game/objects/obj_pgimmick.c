@@ -38,6 +38,170 @@ static ObjPlayerCtx *ctx(DcPlayer *w) {
     ObjPlayerCtx *c = obj_player_ctx(w);
     return c ? c : &s_dummy;
 }
+static void psfx(DcPlayer *p, s32 ch, s32 id);
+static void Player_State_GmkSpecialEnter(DcPlayer *w);
+/* EffSpecial (Player_State_GmkSpecial: the electric ring above the special ring while the player
+ * charges it). Created by pfx(OBJ_FX_SPECIAL). The DS also sets a BG window over the screens while
+ * the player flies in (gDisplayTable windows, state 1 -> 2); that part is not drawn here. */
+static void EffSpecial_State_Main(Obj *w) {
+    DcPlayer *p;
+    switch (w->w8) {
+    case 0:
+        w->scale_x = (s16)ObjShift_SetFromRef(w->scale_x, 0x100, 8, 2, 0, 8);
+        w->scale_y = (s16)ObjShift_SetFromRef(w->scale_y, 0x100, 0x180, 4, 0, 8);
+        w->h.disp_flags &= ~0x20u;
+        if (w->scale_y == 0x100 && w->scale_x == 0x100)
+            w->w8 = 1;
+        break;
+    case 2:
+        w->scale_x = (s16)ObjShift_SetFromRef(w->scale_x, 8, 0x100, 2, 0, 8);
+        w->scale_y = (s16)ObjShift_SetFromRef(w->scale_y, 0x180, 0x100, 4, 0, 8);
+        if (w->scale_y == 0x180 && w->scale_x == 8) {
+            w->h.disp_flags |= 0x20;
+            w->h.obj_flags |= 4;
+            return;
+        }
+        break;
+    }
+    p = w->ppar;
+    if (p == NULL)
+        return;
+    if ((p->pf & 0x80) && (p->move_flags & 0x2000) && w->w8 == 1) {
+        if (w->spr.anim == 0) {
+            obj_set_anim(w, 1);
+            w->h.disp_flags |= 4;
+        }
+        w->wC = 0;
+        return;
+    }
+    if (w->spr.anim != 0) {
+        obj_set_anim(w, 0);
+        w->h.disp_flags |= 4;
+    }
+    if (w->w8 == 0)
+        return;
+    if (p->state == Player_State_GmkSpecialEnter) {
+        w->wC++;
+        if (w->wC > 0x24)
+            w->w8 = 2;
+    } else {
+        w->w8 = 2;
+    }
+}
+static void EffSpecial_Create(DcPlayer *p) {
+    Obj *w = obj_alloc(OBJ_PRIO_EFFECT, obj_stageobj_dtor);
+    Obj *g = (Obj *)p->gimmick;
+    if (w == NULL)
+        return;
+    obj_load_bac(w, OBJ_BAC_EFF_SPECIAL);
+    w->kind = OBJK_EFFECT;
+    w->spr.order = 0xa;
+    if (obj_gravity_flipped(p->x, p->y))
+        w->h.disp_flags |= 2;
+    w->ppar = p;
+    if (g != NULL) {
+        w->h.x = g->h.x;
+        w->h.y = g->h.y;
+    }
+    w->wC = 0;
+    w->h.disp_flags |= 1;
+    if (p->grav_rot != 0)
+        w->h.y += 0x4800;
+    else
+        w->h.y -= 0x4800;
+    w->h.disp_flags |= 4;
+    w->h.move_flags |= 0x2100;
+    w->h.obj_flags |= 2;
+    w->h.disp_flags |= 0x100;
+    w->h.disp_flags |= 0x20;
+    w->scale_x = 8;
+    w->scale_y = 0x180;
+    w->state = EffSpecial_State_Main;
+}
+/* ------------------------------------------------------------------ Barrier */
+/* Barrier_Create / Barrier_State_Main: the shield of item box kind 6. Six StageObj_LoadModelSimple
+ * shapes of eff_barrier.nsbmd (shape 3, 4, 5 on the matrix @0x128, shape 2, 0, 1 on the matrix
+ * @0x344, scale 0x34cc), two model views here. The outer layers turn about Y by 0x600 a frame
+ * (angle & 0x7fff) tilted by data_02072070 (-22.5 degrees about Z), the others the other way;
+ * shape 0 blinks every 4 frames (@0x49C & 0x80). Stays while pf & 0x10000000 and no magnet. */
+s16 obj_sin(u16 a);
+s16 obj_cos(u16 a);
+typedef struct {
+    Obj *w[2];
+    u16 a, b;
+    s32 count;
+} BarrierState;
+static BarrierState s_barrier[1]; /* the player's (Barrier_Create refuses player 2) */
+static void Barrier_Place(Obj *w, DcPlayer *p, u16 ang, int mask) {
+    ObjMtx33 m, r;
+    MTX_Identity33_(&m);
+    MTX_RotY33_(&r, obj_sin(ang), obj_cos(ang));
+    MTX_Concat33(&m, &r, &m);
+    MTX_RotZ33_(&r, -1567, 3784);
+    MTX_Concat33(&m, &r, &m);
+    memcpy(w->mtx, m.m, sizeof(w->mtx));
+    w->shapes = (u32)mask;
+    w->h.x = p->x;
+    w->h.y = p->y;
+    w->h.z = p->z;
+    w->h.disp_flags |= 0x200; /* the player model is always drawn with the off-axis frustum (place_player_model) */
+}
+static void Barrier_State_Main(Obj *w) {
+    BarrierState *s = &s_barrier[0];
+    DcPlayer *p = w->ppar;
+    if (w != s->w[0])   /* the second view is moved by the first one's state */
+        return;
+    if (p != NULL) {
+        Barrier_Place(s->w[0], p, s->a, 0x38);
+        Barrier_Place(s->w[1], p, (u16)-s->b, (s->count & 4) ? 0x06 : 0x07);
+        if (!(p->pf & 0x10000000) || (p->pf & 0x20000000)) {
+            s->w[0]->h.obj_flags |= 4;
+            s->w[1]->h.obj_flags |= 4;
+        }
+    }
+    s->a = (u16)((s->a + 0x600) & 0x7fff);
+    s->b = (u16)((s->b + 0x600) & 0x7fff);
+    s->count++;
+}
+static void Barrier_Create(DcPlayer *p) {
+    BarrierState *s;
+    int i;
+    if (p->pid != 0 || p->type != 1)
+        return;
+    s = &s_barrier[0];
+    if (s->w[0] != NULL && s->w[0]->used && s->w[0]->state == Barrier_State_Main && !(s->w[0]->h.obj_flags & 4))
+        return;
+    memset(s, 0, sizeof(*s));
+    for (i = 0; i < 2; i++) {
+        Obj *w = obj_alloc(OBJ_PRIO_EFFECT, obj_stageobj_dtor);
+        if (w == NULL)
+            return;
+        w->kind = OBJK_EFFECT;
+        w->model = "mod__eff_barrier__eff_barrier";
+        w->mscale[0] = w->mscale[1] = w->mscale[2] = 0x34cc;
+        w->ppar = p;
+        w->h.move_flags |= 0x2100;
+        w->h.obj_flags |= 0x12;
+        w->state = Barrier_State_Main;
+        s->w[i] = w;
+    }
+    Barrier_Place(s->w[0], p, 0, 0x38);
+    Barrier_Place(s->w[1], p, 0, 0x07);
+}
+/* Player_GiveBarrier (item box kind 6) */
+void Player_GiveBarrier(DcPlayer *w) {
+    if (!(w->pf & 0x30000000)) {
+        obj_sfx(0x35);
+        Barrier_Create(w);
+    }
+    w->pf |= 0x10000000;
+}
+/* Player_Create back from a special stage (data_022c4590.unk2C == 1): the barrier again, no sound */
+void objects_player_restore_barrier(DcPlayer *w) {
+    w->pf |= 0x10000000;
+    Barrier_Create(w);
+}
+
 static void psfx(DcPlayer *p, s32 ch, s32 id) {
     if (H.sfx)
         H.sfx(H.ctx, p, ch, id);
@@ -47,6 +211,14 @@ static void psfx_stop(DcPlayer *p, s32 ch) {
         H.sfx_stop(H.ctx, p, ch);
 }
 static void pfx(DcPlayer *p, s32 kind, s32 a, s32 b) {
+    if (kind == OBJ_FX_TRICK_AT) { /* EffTrick_CreateAtOffset (obj_peffect.c) */
+        obj_player_effect(p, DCP_FX_TRICK, a, b);
+        return;
+    }
+    if (kind == OBJ_FX_SPECIAL) {
+        EffSpecial_Create(p);
+        return;
+    }
     if (g_obj_hooks.effect)
         g_obj_hooks.effect(g_obj_hooks.ctx, p, kind, a, b);
 }

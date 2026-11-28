@@ -231,6 +231,11 @@ typedef struct ObjModelView {
  * integrator draws the model views: StageObj_Draw2DEx does not draw the
  * main sprite of an object that has a model (KOS build, obj_draw.c). */
 void objects_set_model_sprites(int on);
+/* Battle Play: the player (0 / 1) whose viewport is drawn next (markers each console had for
+ * itself look untaken to a player who has not passed them), -1 for a single view */
+void objects_set_draw_view(int i);
+/* Player_Create back from a special stage with the barrier (data_022c4590.unk2C == 1): its model again */
+void objects_player_restore_barrier(DcPlayer *w);
 /* KOS: PVR texture bytes the loaded sprite resources hold (VRAM budget probe) */
 u32 objects_vram_used(void);
 int objects_model_count(void);

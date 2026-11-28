@@ -122,6 +122,13 @@ s32 camera_window_split_y(void) {
     v = (((s32)C(0).water << 8) - s_win_y) / C(0).h;
     return CLAMP(v, 0, 0xc0);
 }
+/* The same row not clamped to the DS window's 192 rows (-0x100 .. 0x200): the single-player view's
+ * wider window shows rows above and below the DS window, where the water line can lie. */
+s32 camera_window_split_raw(void) {
+    s32 v;
+    v = (((s32)C(0).water << 8) - s_win_y) / C(0).h;
+    return CLAMP(v, -0x100, 0x200);
+}
 
 /* ================================================================ locks, area, lead */
 void Camera_LockX(s32 i) { C(i).flags |= 0x40; }

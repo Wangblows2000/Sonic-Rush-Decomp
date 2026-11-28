@@ -181,6 +181,7 @@ enum ObjBac {
     /* Battle Play (VsMode) */
     OBJ_BAC_EFF_VS,    /* ac_eff_vs.bac (act_com): EffVs, EffVsSlowdown / Confusion / TensionDrain / TensionMax */
     OBJ_BAC_FIX_VS,    /* ac_fix_vs.bac (act_com): FixVs*, FixVsPushIcon, FixVsHud */
+    OBJ_BAC_EFF_SPECIAL, /* ac_eff_special.bac (act_com): EffSpecial (the special ring's electric ring) */
     OBJ_BAC_COUNT
 };
 
@@ -230,7 +231,7 @@ typedef struct ObjSprite {
     s16 speed;          /* @0x2A 0x10 = one 60 Hz tick per frame     */
     u32 flags;          /* @0x2C SPR_*, bits 17-18 = OAM priority    */
     u16 order;          /* @0x46 OAM order                           */
-    s16 x, y;           /* draw position (world px, or screen px)    */
+    s32 x, y;           /* draw position (world px, or screen px); s32: Altitude Limit act 2 is 35136 px wide */
     u8 valid;           /* a frame has been reached                  */
     u8 screen;          /* x,y are screen coordinates (obj 5C & 0x80) */
     u8 hidden;          /* obj 5C & 0x20 at the last draw step        */
@@ -403,6 +404,8 @@ struct Obj {
     u8 kind;
     Obj *next;
     u8 vs_touched;      /* Battle Play: players (bit = slot) that took this marker (each console had its own) */
+    u8 has_vs_alt;      /* Battle Play marker: vs_alt holds the untaken look for the viewport of a player who has not taken it */
+    ObjSprite vs_alt;
 };
 
 #endif

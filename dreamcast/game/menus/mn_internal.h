@@ -230,8 +230,9 @@ int mn_sorted(const MnDraw **out);
 /* the 3D layer (mn_model.c): DS BG0 of `engine` is the 3D output there, at BG0's priority
  * (g_mn_layer[engine][0].prio); mn_sorted puts an MNQ_3D marker at that place of the order and the
  * drawer leaves MN_3D_GAP of PVR depth for the models at the marker */
-typedef struct { u8 on, engine; } MnLayer3D;
+typedef struct { u8 on, engine, extra; } MnLayer3D;   /* extra: mask of more engines with the layer (Battle Play: both players' main screens) */
 extern MnLayer3D g_mn_3d;
+static inline int mn_3d_on(int e) { return g_mn_3d.on && (g_mn_3d.engine == e || (g_mn_3d.extra >> e & 1)); }
 #define MN_3D_GAP 20.0f
 /* MsgBox (mn_msgbox.c): msg 0..0x1a (0x1c none), icon 0 / 1 (else none), buttons 0 OK, 1 YES / NO,
  * 2 single, 3 any key, 5 none (MsgBox_RequestClose); BG `bg` of `engine`; result 0 OK / YES, 1 NO */
@@ -247,6 +248,7 @@ void mn_flush_freed(void);        /* the files mn_res_free / mn_bg_free took thi
 extern char g_mn_models_dir[96];   /* "/cd/models": .dcm / .dca / .dcv of the layer */
 /* one model of the layer (the state a scene sets before Model_Draw) */
 typedef struct {
+    int engine;                   /* DS main screen engine the model belongs to (0 or MN_ENGINE_P2) */
     int mdl;                      /* 0 Sonic (son.dcm), 1 Blaze (blz.dcm) */
     int set;                      /* animations: 0 player archive, 1 menu.narc, 2 menu_ex.narc */
     int jidx, vidx;               /* joint / visibility animation */
@@ -267,8 +269,9 @@ void mn_3d_add(const MnModelDesc *d);
 int mn_3d_anim_frames(int set, int idx);   /* frames of a joint animation (0: not loaded) */
 void mn_3d_reset(void);      /* per frame, with mn_quads_reset */
 int mn_3d_count(void);
+int mn_3d_count_e(int engine);   /* instances of one engine */
 void mn_3d_free(void);       /* models and animations of the layer */
-int mn_3d_band(float *z0, float *z1);
+int mn_3d_band(int engine, float *z0, float *z1);
 /* ZoneMap_DrawCharModel: chara 0 Sonic / 1 Blaze at DS screen px (x, y) (fx32), RotY rot_y, joint
  * animation jidx / visibility vidx of the player set (set 0) or of menu.narc (set 1), frame fx32,
  * polygon alpha 1..31 */

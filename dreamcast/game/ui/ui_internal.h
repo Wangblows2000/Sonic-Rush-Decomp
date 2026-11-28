@@ -119,6 +119,7 @@ void ui_space_set(int space, float dst_x, float dst_y, float src_x, float src_y,
 void ui_space_map(int space, float x, float y, float *ox, float *oy, float *k);
 /* safe area / HUD scale (ui_hud_layout) */
 void ui_hud_metrics(int *k, int *x0, int *y0, int *x1, int *y1);
+float ui_hud_center_ds(void);   /* DS x (UI_SP_HUD_TL) of the middle of the safe area */
 enum { UI_VAR_NONE = 0, UI_VAR_GAUGE0 = 1 /* .. +6: white -> gauge_pal[i] */, UI_VAR_DIM = 8,
        UI_VAR_MAP0 = 16 /* .. +3: colour maps (ui_palmap_set): OBJ palette row swaps */ };
 /* A palette-row swap as a colour map: the colours of image src (a sprite drawn with

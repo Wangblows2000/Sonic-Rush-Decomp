@@ -252,6 +252,8 @@ static int obj_spr_drawn(const Obj *o) {
     return !(o->spr.flags & 0x80000);
 }
 void objects_set_model_sprites(int on) { g_obj_model_sprites = on; }
+static int s_draw_view = -1;   /* Battle Play: the player slot (0 / 1) of the viewport drawn, -1 single view */
+void objects_set_draw_view(int i) { s_draw_view = i; }
 
 static void draw_trails(void);
 static ObjSprite s_ring3d;
@@ -285,6 +287,8 @@ void obj_draw(int list) {
             ObjSprite tw;
             /* bac3d 2: the DS draws the 3D BAC loaded next to the 2D one (spr0 hidden) */
             const ObjSprite *ds = o->bac3d == 2 ? spr3d_twin(&o->spr, &tw) : &o->spr;
+            if (o->has_vs_alt && s_draw_view >= 0 && !(o->vs_touched & (1 << s_draw_view)))
+                ds = &o->vs_alt;   /* Battle Play: this viewport's player has not taken the marker */
             draw_spr(ds, (pvr_list_t)list, o->spr.x, o->spr.y, 0);
         }
         s_3d.on = 0;

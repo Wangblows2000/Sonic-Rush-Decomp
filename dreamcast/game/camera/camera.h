@@ -106,6 +106,7 @@ u32 camera_flags2(void);                 /* gCamera[2].flags as the DS sees it (
 s32 Stage_GetSplitLineY(s32 x);
 u8 Camera_GetSplitLineScreenY(s32 idx);
 s32 camera_window_split_y(void);         /* water line row in the DC window (0..192) */
+s32 camera_window_split_raw(void);       /* the same, not clamped to the DS window (-0x100..0x200) */
 
 /* Camera_* entry points other modules call on the DS */
 void Camera_LockX(s32 i);

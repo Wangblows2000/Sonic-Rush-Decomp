@@ -71,6 +71,28 @@ static int g_frontend;   /* 1: SEGA logo / title / menus / zone map are running 
 static int g_emeralds;
 static int g_model_chara = -1;
 
+/* Player_Action_ReachGoal (StageClear_HandleGoalReached -> the player at the goal ring), single player:
+ * the player is the ring's (camera on the ring while it spins), Player_ReadInput stops reading the pad
+ * (unk32C & 0x200000) and the held keys are frozen to the goal run: right (left with the gravity
+ * turned), nothing in Water Palace act 2. Before this the hook was unset outside Vs: the player kept
+ * the pad after the goal, could run back, and the ring (off screen) did not finish its spin. */
+static int g_goal_held = -1;
+static void story_goal_hook(void *ctx, DcPlayer *w, void *ring) {
+    int ok = 0;
+    (void)ctx;
+    if(w->pf & 0x200000) return;
+    dcp_reset_gimmick_state(w);
+    w->gimmick = ring;
+    w->pf2 |= 0x30;
+    w->pf |= 0x200000 | 0x400000 | 0x1000000;
+    if(g_dcp_world.zone >= 7 && g_dcp_world.zone < 9 && g_dcp_world.act < 2) ok = 1;
+    if(!ok) w->obj_flags |= 2;
+    else { w->gimmick = NULL; w->pf2 &= ~0x30u; }
+    if(g_dcp_world.zone == 2 && g_dcp_world.act == 1) g_goal_held = 0;
+    else g_goal_held = (w->held & 0xc03) | (w->grav_rot ? 0x20 : 0x10);
+    w->tension_max = 0;
+    w->invinc = 0;
+}
 static void *load_file(const char *path, uint32_t *size)
 {
     file_t f = fs_open(path, O_RDONLY);
@@ -137,7 +159,7 @@ static int g_dbg_autoclear = -1;
 static int g_dbg_autodie = -1, g_dbg_autodie_lives = 1, g_dbg_autodie_armed;   /* once per stage start */
 /* test builds: /cd/debug/spawn.txt "x y [tension]": the first stage starts the player there (px),
  * with that tension (0..0x12c0), e.g. at a special ring */
-static int g_dbg_spawn_x, g_dbg_spawn_y, g_dbg_spawn_tension = -1;
+static int g_dbg_spawn_x, g_dbg_spawn_y, g_dbg_spawn_tension = -1, g_dbg_spawn_boost;
 static int g_dbg_spawn_late_x, g_dbg_spawn_late_y;   /* the title card moves the player: placed again after it */
 static int g_dbg_spawn_trace;   /* frames left of the player trace after the debug spawn */
 int ui_exit_cleared(void);   /* ui/ui_state.c: the stage ended through the act results */
@@ -206,7 +228,9 @@ static void spawn_player(Level *lv)
     dcp_bind_map(&g_map);
     memset(&g_player, 0, sizeof(g_player));
     dcp_player_create(&g_player, g_chara, 0, sx, sy);
-    if(g_dbg_spawn_tension >= 0) { g_player.tension = (s16)g_dbg_spawn_tension; g_dbg_spawn_tension = -1; }
+    if(g_dbg_spawn_tension >= 0) { g_player.tension = (s16)g_dbg_spawn_tension; g_dbg_spawn_tension = -1;
+        dcp_add_tension(&g_player, 0);   /* test builds: a full gauge starts the tension max glow (0x140 frames) */
+        if(g_dbg_spawn_boost) dcp_start_boost(&g_player); }   /* 4th value 1: and the boost (special ring entry) */
     g_dbg_autodie_armed = 1;
     objects_shutdown(); objects_models_free();
     if(g_model_ok) dcp_model_attach(&g_dcp_model, &g_player);   /* anim hooks, chained before the objects' */
@@ -239,15 +263,19 @@ static void spawn_player(Level *lv)
     g_ui_game.language = 1;   /* English (gGameLanguage) */
     g_ui_game.difficulty = (u8)g_difficulty;
     g_ui_game.save_progress[0] = gSaveData.unkC; g_ui_game.save_progress[1] = gSaveData.unk64;
+    if(g_ss.active) g_dcp_world.flags |= 0x40;   /* StageEntry_StartFromSpecialStage: gGameState.unk18 & 0x40, no title card */
     ui_stage_start(g_dcp_world.zone, g_dcp_world.act, g_chara);
     if(g_obj_ok) objects_models_prepare();   /* the stage's object models and 3D BACs, under the loading ring */
     loading_end();
     audio_load_end();
     if(g_obj_hooks.stage_exit != stage_exit_hook) { g_prev_stage_exit = g_obj_hooks.stage_exit; g_obj_hooks.stage_exit = stage_exit_hook; }
+    if(g_dcp_world.mode != 1) g_obj_hooks.goal = story_goal_hook;   /* Vs installs its own (vs_begin) */
+    g_goal_held = -1;
     if(g_ss.active) {
         /* Player_Create with unk18 & 0x40: rings, shield, tension, water flag, blinking invulnerability */
         g_player.rings = g_ss.rings; g_player.rings_total = g_ss.rings_total; g_player.tension = g_ss.tension;
         g_player.pf |= g_ss.shield;
+        if(g_obj_ok && (g_ss.shield & 0x10000000)) objects_player_restore_barrier(&g_player);   /* Barrier_Create */
         if(g_ss.water) g_player.pf2 |= 0x8000;
         g_player.pf2 |= 0x200000;
         g_player.invuln = g_player.invuln_len;
@@ -755,7 +783,7 @@ static void run_special_stage(Level *lv, int stage)
     audio_load_begin();
     g_ss.rings = g_player.rings; g_ss.rings_total = g_player.rings_total; g_ss.tension = g_player.tension;
     g_ss.shield = g_player.pf & 0x30000000; g_ss.water = g_player.pf2 & 0x8000;
-    g_ss.x = g_player.x >> 8; g_ss.y = (g_player.y >> 8) + 0x118;
+    g_ss.x = g_player.x >> 8; g_ss.y = (g_player.y >> 8) + (g_player.grav_rot != 0 ? -0x118 : 0x118);   /* Player_Destructor: unk5 = gravity flipped */
     g_ss.frame = g_dcp_world.frame; g_ss.score = g_ui_game.total;
     if(objects_save_event_state) objects_save_event_state();
     bgm_stage_end();   /* Stage_DestroyTasks (StageJingle) */
@@ -852,6 +880,7 @@ static void vs_view(int i)
 {
     float ww;
     render_set_view(0.0f, i ? 256.0f : 0.0f, 640.0f, VS_VIEW_H, VS_SCALE, 1);
+    objects_set_draw_view(i);
     camera_apply();
     ww = VIEW_W;
     g_cam_x -= (ww - 256.0f) * 0.5f;
@@ -1016,6 +1045,7 @@ static MenuRequest run_vs_stage(MenuRequest r)
         Level lv;
         InputState in0, in1;
         int idx = stage_index(r.zone, r.act), frame = 0, go = 0, paused = 0, i;
+        int pause_pad = 0, pause_fresh = 0, vs_restart = 0;
         u32 clock0 = 0;
         VsRaceResult res;
         MenuRequest next;
@@ -1113,8 +1143,15 @@ static MenuRequest run_vs_stage(MenuRequest r)
             if(r.cpu) memset(&in1, 0, sizeof in1);   /* Vs CPU: no controller for player 2 */
             else if(g_vs_script >= 1) vs_script_pad(&in1, frame, 1);
             if(g_vs_script >= 2) vs_script_pad(&in0, frame, 0);
-            if(go && ((in0.pressed | in1.pressed) & IN_START)) paused = !paused;
-            if(paused && ((in0.pressed | in1.pressed) & IN_TRICK)) vs_request_exit(VS_EXIT_QUIT);
+            /* START of either player opens the pause menu (ui_vs_pause_*: RESUME / RESTART / EXIT); the
+             * player who pressed it controls the menu. RESTART: the same race from its start;
+             * EXIT: the race ends and the results scene offers the Battle Play menus (as before). */
+            if(go && !paused && ((in0.pressed | in1.pressed) & IN_START)) {
+                paused = 1;
+                pause_pad = (in0.pressed & IN_START) ? 0 : 1;
+                ui_vs_pause_open();
+                pause_fresh = 1;
+            }
             if(!go && ui_titlecard_started()) {   /* StageTitleCard "GO!": the race clock runs */
                 go = 1;
                 g_dcp_world.flags |= 1;
@@ -1235,7 +1272,17 @@ static MenuRequest run_vs_stage(MenuRequest r)
                 draw_rect_screen(&g_cpu_tag, PVR_LIST_TR_POLY, 624 - g_cpu_tag_w * 2, 232, (float)(g_cpu_tag_w * 2), 16, 0, 0,
                                  (float)g_cpu_tag_w, 8, 97.6f, 0xffffffff);
             ui_vs_titlecard_draw();   /* StageTitleCard: the VS card, "Ready? / GO!" */
-            if(paused) draw_rect_screen(NULL, PVR_LIST_TR_POLY, 0, 0, 640, 480, 0, 0, 0, 0, 96.0f, 0x80000000);
+            if(paused) {
+                draw_rect_screen(NULL, PVR_LIST_TR_POLY, 0, 0, 640, 480, 0, 0, 0, 0, 96.0f, 0x80000000);
+                if(!pause_fresh) {   /* (not on the START frame itself); the menu is stepped where it is drawn */
+                    int pr = ui_vs_pause_frame(pause_pad ? &in1 : &in0);
+                    if(pr == 1) paused = 0;
+                    else if(pr == 2) { vs_restart = 1; vs_request_exit(VS_EXIT_QUIT); }
+                    else if(pr == 3) vs_request_exit(VS_EXIT_QUIT);
+                }
+                pause_fresh = 0;
+                ui_vs_pause_draw();   /* the pause menu's quads of ui_vs_pause_frame */
+            }
             render_end_list();
             render_end_frame();
             tp3 = timer_us_gettime64();
@@ -1274,6 +1321,7 @@ static MenuRequest run_vs_stage(MenuRequest r)
             res.finished[i] = vs_info()->finished[i];
         }
         printf("vs: race over, winner %d, times %lu / %lu\n", res.winner, (unsigned long)res.time[0], (unsigned long)res.time[1]);
+        objects_set_draw_view(-1);
         vs_end();
         if(r.cpu) {
             const VsCpuStats *cs = vs_cpu_stats(1);
@@ -1294,6 +1342,7 @@ static MenuRequest run_vs_stage(MenuRequest r)
         render_reset_view();
         g_dcp_world.mode = 0;
         g_dcp_world.flags = 0;
+        if(vs_restart) { printf("vs: pause RESTART\n"); continue; }   /* the same match from its start (no results) */
         enter_front_end();
         if(g_vs_seq) { MenuRequest q; memset(&q, 0, sizeof q); return q; }   /* test builds: the next race of the list */
         next = menus_vs_exit(&res);
@@ -1329,6 +1378,11 @@ int main(int argc, char **argv)
     g_dcp_world.mode = UI_MODE_STORY;
     save_vmu_install();
     menus_set_paths("/cd/menus", "/cd/sprites");
+    {   /* the pause menu's RESTART label, in the name plates' font (the DS pause sprites have none) */
+        unsigned char mask[64 * 8];
+        int w = menus_text_mask("RESTART", mask, 64, 8);
+        ui_pause_set_restart_label(mask, w, 8);
+    }
     g_obj_hooks.effect = obj_effect_hook;
     g_boss_hooks.player_box_flags = boss_player_box_flags;
     g_boss_hooks.navi = ui_boss_navi;
@@ -1352,6 +1406,7 @@ int main(int argc, char **argv)
     g_boss_hooks.sfx_volume = sound_boss_sfx_volume;   /* NNS_SndPlayerSetVolume(gSESoundHandle, vol) */
     g_ui_hooks.music = bgm_ui_music_hook;              /* ClearDemo / new record / game over (sys) */
     g_ui_hooks.music_pause = bgm_ui_music_pause_hook;  /* pause menu: players 3..9 */
+    g_ui_hooks.sfx_handle = bgm_ui_sfx_handle_hook; g_ui_hooks.sfx_stop = bgm_ui_sfx_stop_hook;
     g_ui_hooks.sfx = bgm_ui_sfx_hook;                  /* results rank SE, pause menu, enemy room */
     special_hooks.music = bgm_special_music;           /* SEQ_SS_GAME / SEQ_SS_END */
     special_hooks.music_stop = bgm_special_music_stop;
@@ -1393,7 +1448,7 @@ int main(int argc, char **argv)
         if(bh) { g_dbg_bosshp = atoi(bh); free(bh); printf("debug: boss hit points held at %d\n", g_dbg_bosshp); g_boss_hooks.log = dbg_boss_log; }
         char *ad = load_file("/cd/debug/autodie.txt", &dsz);
         char *sw = load_file("/cd/debug/spawn.txt", &dsz);
-        if(sw) { sw = realloc(sw, dsz + 1); sw[dsz] = 0; sscanf(sw, "%d %d %d", &g_dbg_spawn_x, &g_dbg_spawn_y, &g_dbg_spawn_tension); free(sw);
+        if(sw) { sw = realloc(sw, dsz + 1); sw[dsz] = 0; sscanf(sw, "%d %d %d %d", &g_dbg_spawn_x, &g_dbg_spawn_y, &g_dbg_spawn_tension, &g_dbg_spawn_boost); free(sw);
                  printf("debug: spawn at %d,%d tension %d\n", g_dbg_spawn_x, g_dbg_spawn_y, g_dbg_spawn_tension); }
         if(ac) { g_dbg_autoclear = atoi(ac) > 0 ? atoi(ac) : 240; free(ac); printf("debug: autoclear at frame %d\n", g_dbg_autoclear); }
         if(ad) { ad = realloc(ad, dsz + 1); ad[dsz] = 0; if(sscanf(ad, "%d %d", &g_dbg_autodie, &g_dbg_autodie_lives) < 1) g_dbg_autodie = 300; free(ad);
@@ -1615,7 +1670,10 @@ int main(int argc, char **argv)
             }
             if(g_is_boss) boss_update_pre(&g_player);   /* BossF: arm colmap / ride before the player */
             { uint64_t t0 = timer_us_gettime64();
-              dcp_player_frame(&g_player, pad_held, pad_pressed, pad_released);
+              if((g_player.pf & 0x200000) && g_goal_held >= 0)   /* Player_ReadInput: the goal run's frozen keys */
+                  dcp_player_frame(&g_player, (uint16_t)g_goal_held, 0, 0);
+              else
+                  dcp_player_frame(&g_player, pad_held, pad_pressed, pad_released);
               camera_player_last(&g_player);   /* Player_Last: Player_UpdateCamera + Player_UpdateCameraLead */
               g_prof[1] += timer_us_gettime64() - t0; frameprof_add(FP_PLAYER, (uint32_t)(timer_us_gettime64() - t0)); }
             if(g_model_ok) {
@@ -1789,6 +1847,12 @@ int main(int argc, char **argv)
             ui_stage_end();   /* title-card / results BGs, navigator, face texture */
             zonefx_shutdown(); camera_destroy();
             level_free(&lv); ok = 0;
+            if(k == UI_EXIT_RESTART) {   /* pause menu RESTART (native): the same act from its start, lives as they are */
+                g_ui_game.save_lives[g_chara ? 1 : 0] = g_dcp_world.lives;
+                ok = load_stage(&lv, stage) == 0;
+                if(ok && g_player_ok) spawn_player(&lv);
+                continue;
+            }
             if(k == UI_EXIT_NEXT_ACT || (k == UI_EXIT_TRY_AGAIN && ui_exit_cleared()))
                 r = menus_stage_exit(MENU_EXIT_CLEARED, total, g_dcp_world.lives, g_emeralds, g_dcp_world.frame);
             else if(k == UI_EXIT_TRY_AGAIN)   /* time attack: pause quit / Stage_ExitAfterFail, no record */
@@ -1812,6 +1876,11 @@ int main(int argc, char **argv)
                     run_ending(CS_EXTRA_ENDING, 8);
             } else if(r.kind == MENU_REQ_STAGE && stage_index(r.zone, r.act) >= 0) {
                 g_chara = r.character; load_player_model();
+                /* the next act from the results (Game_AdvanceAct): the lives the act ended with, as the
+                 * request from the front end does (Player_Create_InitProgress reads save_lives) */
+                g_dcp_world.lives = r.lives;
+                g_ui_game.save_lives[r.character ? 1 : 0] = r.lives;
+                g_emeralds = r.emeralds;
                 if(r.mode == UI_MODE_STORY && r.act == 2) run_cutscene(CS_SCRIPT, 0, r.zone, NULL);   /* Game_AdvanceActWithDemo */
                 stage = stage_index(r.zone, r.act);
                 ok = load_stage(&lv, stage) == 0;

@@ -13,8 +13,8 @@
  * Confirm/Confirmed, FadeOutBack), its timers, key-frame positions
  * (ps_act.ama), the character illustration BG on the top screen with its
  * scroll, the sprites, voices and the exits (ExitToGame / ExitBack).
- * Not drawn: the 3D character models of the bottom screen
- * (PlayerSelectMenu_*Model*, camera orbit) and the palette animation task.
+ * The 3D character models of the bottom screen (PlayerSelectMenu_*Model*, camera orbit) go through
+ * the menus' 3D layer (psel_*, mn_model.c). Not drawn: the palette animation task.
  * Touch -> pad: OK button = A, arrows = LEFT/RIGHT (both also on the pad in
  * the original), back button = B.
  */
@@ -27,6 +27,19 @@ typedef struct {
     MnRes *res_psel, *res_lang, *res_titl;
     void *ama;
 } PselAssets;
+
+/* PlayerSelectMenu's UnkStruct_Mdl (include/game/Menus/mdl.h): the orbit placement and the two slots
+ * (0 Sonic's model, 1 Blaze's); the animation state is the Model_* object's, here frame / loop */
+typedef struct {
+    s32 cur, prev, frame, ang, flag;   /* animation index (menu.narc, or menu_ex.narc when flag), -1 = to set, angle offset */
+    s32 fx;                            /* animation frame (fx32), +0x1000 a frame */
+    int loop;                          /* unk120 & 4 */
+} PselSlot;
+typedef struct {
+    s32 x, y, z, scale, ry, ox, oy, oz;
+    s32 mode;                          /* 0 Sonic, 1 Blaze, 2 both (the Extra story) */
+    PselSlot slot[2];
+} PselMdl;
 
 typedef struct {
     s32 unk0, unk4, unk8;
@@ -48,6 +61,7 @@ typedef struct {
     s32 player;            /* 0 / 1: whose pad and wireless record */
     MnPad *pad;            /* gPad / gPad2 */
     s32 cpu_t;             /* Vs CPU: frames since player 2 (the computer) could decide */
+    PselMdl m;             /* the character models of the main screen's 3D layer */
 } PselWork;
 
 static void PlayerSelectMenu_Main(void);
@@ -281,6 +295,166 @@ static void DrawSpriteA8C(PselWork *w, s32 x, s32 y) {
         spr_draw_at(w, 17, x, y);
 }
 
+
+/* ------------------------------------------------------- 3D models */
+/* PlayerSelectMenu_LoadArchives' initial slot state */
+static void psel_models_init(PselMdl *m) {
+    memset(m, 0, sizeof(*m));
+    m->scale = 0x1a00;
+    m->slot[0].cur = 0;
+    m->slot[0].prev = -1;
+    m->slot[0].ang = 0xb1c7;
+    m->slot[0].loop = 1;
+    m->slot[1].cur = 4;
+    m->slot[1].prev = -1;
+    m->slot[1].ang = 0xae38;
+    m->slot[1].loop = 1;
+}
+
+/* PlayerSelectMenu_SetModelSlotSelection */
+static void psel_set_slot_selection(PselMdl *m, s32 v) {
+    if (m->mode == v)
+        return;
+    m->mode = v;
+    if (v != 1)
+        m->slot[0].prev = -1;
+    if (v != 0)
+        m->slot[1].prev = -1;
+}
+
+/* PlayerSelectMenu_SetModelSelection (sel 0: the waiting pose, 1: confirmed) */
+static void psel_set_model_selection(PselMdl *m, s32 sel) {
+    int both = m->mode == 2;
+    if (sel != 0 && sel != 1)
+        return;
+    if (m->mode != 1) {
+        PselSlot *q = &m->slot[0];
+        q->flag = both;
+        q->cur = q->frame = sel;
+        q->ang = both ? 0 : 0xb1c7;
+        q->loop = sel == 0;
+    }
+    if (m->mode != 0) {
+        PselSlot *q = &m->slot[1];
+        q->flag = both;
+        q->cur = q->frame = both ? 2 + sel : 4 + sel;
+        q->ang = both ? 0 : 0xae38;
+        q->loop = sel == 0;
+    }
+}
+
+/* PlayerSelectMenu_SetCameraOrbit: the models turn about the camera by `angle` */
+static void psel_set_camera_orbit(PselMdl *m, s32 angle) {
+    s32 idx = (angle & 0xffff) >> 4;
+    s32 s = (s32)lroundf(sinf(idx * (6.28318530718f / 4096.0f)) * 4096.0f);
+    s32 c = (s32)lroundf(cosf(idx * (6.28318530718f / 4096.0f)) * 4096.0f);
+#define PS_FX(a, b) ((s32)(((s64)(a) * (b) + 0x800) >> 12))
+    m->x = PS_FX(s, -0x16000);
+    m->z = PS_FX(c, -0x16000);
+    m->y = 0;
+    m->scale = 0x1a00;
+    m->ry = angle;
+    m->ox = PS_FX(c, -0x5000);
+    m->oy = 0;
+    m->oz = -PS_FX(s, -0x5000);
+    m->y += (-0x16000 - m->z) / 4;
+    m->oz -= 0xa000;
+#undef PS_FX
+}
+
+/* PlayerSelectMenu_AnimateModels (Model_Animate: one frame a call) */
+static void psel_animate_models(PselMdl *m) {
+    if (m->mode != 1)
+        m->slot[0].fx += 0x1000;
+    if (m->mode != 0)
+        m->slot[1].fx += 0x1000;
+}
+
+/* PlayerSelectMenu_DrawCharModel / DrawPartnerModel for one slot at (x, y, z, scale): the ortho
+ * projection (t 0xbe00, b -0xc000, l -0x10000, r 0xfe00, near 1, far 100) and the camera (0, 6, 0) ->
+ * (0, 6, -22) of PlayerSelectMenu_DrawModels; PlayerSelectMenu_SetupModelLighting (light mask 1, one
+ * light, colours 0x7fff / 0x6f7b); a model drawn with a mirrored x scale flips the culling */
+static void psel_draw_slot(PselWork *w, int k, s32 x, s32 y, s32 z, s32 scale) {
+    PselMdl *m = &w->m;
+    PselSlot *q = &m->slot[k];
+    MnModelDesc d;
+    float lv[3], l;
+    int i, mirror;
+    if (q->cur != q->prev) {   /* Model_SetAnimation: the pose starts again */
+        q->fx = 0;
+        q->prev = q->cur;
+    }
+    memset(&d, 0, sizeof(d));
+    d.engine = w->eng;
+    d.mdl = k;
+    d.set = q->flag ? 2 : 1;
+    d.jidx = q->cur;
+    d.vidx = q->frame;
+    d.frame = q->fx;
+    d.loop = q->loop;
+    d.alpha = 31;
+    d.t = 0xbe00 / 4096.0f;
+    d.b = -0xc000 / 4096.0f;
+    d.l = -0x10000 / 4096.0f;
+    d.r = 0xfe00 / 4096.0f;
+    d.n = 1.0f;
+    d.f = 0x64000 / 4096.0f;
+    d.eye[1] = 6.0f;
+    d.at[1] = 6.0f;
+    d.at[2] = -22.0f;
+    d.pos[0] = x / 4096.0f;
+    d.pos[1] = y / 4096.0f;
+    d.pos[2] = z / 4096.0f;
+    /* slot 0: mirrored unless it is one of a pair; slot 1 (the partner): always mirrored */
+    mirror = k == 0 ? !q->flag : 1;
+    d.scale[0] = (mirror ? -scale : scale) / 4096.0f;
+    d.scale[1] = d.scale[2] = scale / 4096.0f;
+    d.rot_y = (u16)(m->ry + q->ang);
+    d.cull = (k == 0 && q->flag) ? 2 : 1;
+    d.diff = 0x7fff;
+    d.amb = 0x6f7b;
+    d.nlights = 1;
+    d.lcol[0] = 0x7fff;
+    lv[0] = -1.0f;
+    lv[1] = -1.0f;
+    lv[2] = q->flag ? -2.0f : 2.0f;
+    l = sqrtf(lv[0] * lv[0] + lv[1] * lv[1] + lv[2] * lv[2]);
+    for (i = 0; i < 3; i++)
+        d.lvec[0][i] = (s16)lroundf(lv[i] / l * 4096.0f);
+    mn_3d_add(&d);
+}
+
+/* PlayerSelectMenu_DrawModels: Sonic (mode 0), Blaze (1) or both (2, Extra) */
+static void psel_draw_models(PselWork *w) {
+    PselMdl *m = &w->m;
+    switch (m->mode) {
+    case 0:
+        psel_draw_slot(w, 0, m->x, m->y, m->z, m->scale);
+        break;
+    case 1:
+        psel_draw_slot(w, 1, m->x, m->y, m->z, (s32)(((s64)m->scale * 0xf00 + 0x800) >> 12));
+        break;
+    case 2:
+        psel_draw_slot(w, 0, m->x + m->ox, m->y + m->oy, m->z + m->oz, m->scale);
+        psel_draw_slot(w, 1, m->x - m->ox, m->y - m->oy, m->z - m->oz, (s32)(((s64)m->scale * 0xf00 + 0x800) >> 12));
+        break;
+    }
+}
+
+/* the per-frame model calls of the states: slot selection, pose, orbit, animate, draw (ang < 0 / > 0x4000
+ * range: the original's orbit angle; PSEL_NOORBIT keeps the last one, as the Select state does) */
+#define PSEL_NOORBIT 0x10000
+static void psel_models_frame(PselWork *w, BOOL set_sel, s32 ang) {
+    if (set_sel) {
+        psel_set_slot_selection(&w->m, w->unk14);
+        psel_set_model_selection(&w->m, 0);
+    }
+    if (ang != PSEL_NOORBIT)
+        psel_set_camera_orbit(&w->m, ang);
+    psel_animate_models(&w->m);
+    psel_draw_models(w);
+}
+
 /* ----------------------------------------------------------- actions */
 static void PlayerSelectMenu_Action_Select(void) {
     PselWork *w = PW;
@@ -375,6 +549,7 @@ static void PlayerSelectMenu_Action_Confirm(void) {
     SetSprite60CAnim3(w);
     SetSprite654Anim3(w);
     SetSprite804(w, TRUE);
+    psel_set_model_selection(&w->m, 1);
     if (PS_VS(w))
         PlayerSelectMenu_SetLocalChoice(w, (u8)w->unk14);
     if (!PS_VS(w)) {
@@ -654,6 +829,19 @@ static void PlayerSelectMenu_State_Intro(void) {
         for (i = 0; i < 6; i++)
             KeyframeAnim_SetToLastFrame(&w->pos[i]);
     }
+    {   /* the models turn in from the side, 16 frames */
+        s32 ang = (w->unk0 << 14) >> 4;
+        if (w->unk20) {
+            ang = -(0x4000 - ang);
+            if (ang > 0)
+                ang = 0;
+        } else {
+            ang = 0x4000 - ang;
+            if (ang < 0)
+                ang = 0;
+        }
+        psel_models_frame(w, TRUE, ang);
+    }
     if (w->unk0 >= 6) {
         KeyframeAnim_Update(&w->pos[6]);
         KeyframeAnim_Update(&w->pos[7]);
@@ -677,6 +865,7 @@ static void PlayerSelectMenu_State_Intro(void) {
     w->unk0++;
     if (done && w->unk0 >= 0x10) {
         PlayerSelectMenu_SetBackgroundSelection(w, w->unk14, 0);
+        psel_set_camera_orbit(&w->m, 0);
         w->unk340 = 0;
         PlayerSelectMenu_Action_Select();
     }
@@ -686,6 +875,8 @@ static void PlayerSelectMenu_State_Select(void) {
     PselWork *w = PW;
     MnPad *pad = w->pad;
     s32 n, scale;
+    psel_set_model_selection(&w->m, 0);
+    psel_models_frame(w, FALSE, PSEL_NOORBIT);
     PlayerSelectMenu_SetBackgroundSelection(w, w->unk14, 0);
     spr_draw_at(w, 1, w->pos[0].x, w->pos[0].y);
     spr_draw_at(w, 2, w->pos[1].x, w->pos[1].y);
@@ -783,7 +974,17 @@ static void PlayerSelectMenu_State_Select(void) {
 
 static void PlayerSelectMenu_State_ScrollOut(void) {
     PselWork *w = PW;
-    s32 x, step, base, t;
+    s32 x, step, base, t, ang;
+    ang = PlayerSelectMenu_EaseValue(0, 0x4000, 0x10, w->unk0, 0x2000);
+    if (w->unk20) {
+        if (ang > 0x4000)
+            ang = 0x4000;
+    } else {
+        ang = -ang;
+        if (ang < -0x4000)
+            ang = -0x4000;
+    }
+    psel_models_frame(w, TRUE, ang);
     KeyframeAnim_Update(&w->pos[4]);
     KeyframeAnim_Update(&w->pos[5]);
     draw_common(w, FALSE);
@@ -824,7 +1025,18 @@ static void PlayerSelectMenu_State_ScrollOut(void) {
 
 static void PlayerSelectMenu_State_ScrollIn(void) {
     PselWork *w = PW;
-    s32 x, t, step, base;
+    s32 x, t, step, base, ang;
+    ang = PlayerSelectMenu_EaseValue(0, 0x4000, 0x10, w->unk0, 0x2000);
+    if (w->unk20) {
+        ang = -(0x4000 - ang);
+        if (ang > 0)
+            ang = 0;
+    } else {
+        ang = 0x4000 - ang;
+        if (ang < 0)
+            ang = 0;
+    }
+    psel_models_frame(w, TRUE, ang);
     spr_draw_at(w, 1, w->pos[0].x, w->pos[0].y);
     spr_draw_at(w, 2, w->pos[1].x, w->pos[1].y);
     spr_draw_at(w, 3, w->pos[2].x, w->pos[2].y);
@@ -860,11 +1072,13 @@ static void PlayerSelectMenu_State_ScrollIn(void) {
     w->unk0++;
     if (w->unk0 >= 0x10) {
         PlayerSelectMenu_SetBackgroundSelection(w, w->unk14, 0);
+        psel_set_camera_orbit(&w->m, 0);
         PlayerSelectMenu_Action_Select();
     }
 }
 
 static void PlayerSelectMenu_DrawConfirmed(PselWork *w) {
+    psel_models_frame(w, FALSE, PSEL_NOORBIT);
     PlayerSelectMenu_SetBackgroundSelection(w, w->unk14, 0);
     draw_common(w, TRUE);
     spr_draw_at(w, 15, 0, 0);
@@ -972,6 +1186,7 @@ static void PlayerSelectMenu_State_FadeOutBack(void) {
 /* PlayerSelectMenu_State_QuitPrompt: MsgBox 9 YES -> the host quits (SetLocalQuit), NO -> select */
 static void PlayerSelectMenu_State_QuitPrompt(void) {
     PselWork *w = PW;
+    psel_models_frame(w, FALSE, PSEL_NOORBIT);
     PlayerSelectMenu_SetBackgroundSelection(w, w->unk14, 0);
     draw_common(w, TRUE);
     draw_orbit(w, 0, 1);
@@ -1056,6 +1271,8 @@ static void PlayerSelectMenu_Destructor(void) {
         return;
     }
     mn_display_reset();
+    g_mn_3d.on = 0;
+    mn_3d_free();   /* PlayerSelectMenu_ReleaseArchives */
     PlayerSelectMenu_FreeAssets(w->as);
 }
 
@@ -1108,6 +1325,7 @@ static MnTask *PlayerSelectMenu_Create(int mode, int player) {
     w->unkC = mode;
     w->player = player;
     w->eng = player ? MN_ENGINE_P2 : 0;
+    psel_models_init(&w->m);   /* PlayerSelectMenu_LoadArchives */
     w->pad = player ? &gPad2 : &gPad;
     w->unk14 = 0;
     w->unk18 = 4;
@@ -1217,6 +1435,9 @@ void PlayerSelectMenu_StartMode(int mode) {
     /* PlayerSelectMenu_InitDisplay: main engine (bottom) = models + buttons, sub (top) = illustration */
     mn_display_reset();
     PlayerSelect_Compose();
+    g_mn_3d.on = 1;   /* BG0 of the main (bottom) screen: the character models */
+    g_mn_3d.engine = 0;
+    g_mn_3d.extra = 0;
     g_mn_scene = "PlayerSelect";
     PlayerSelectMenu_Create(mode, 0);
     gSaveDataBusy = 0;
@@ -1227,6 +1448,9 @@ void PlayerSelectMenu_StartMode(int mode) {
 void PlayerSelectMenu_StartVs(void) {
     mn_display_reset();
     PlayerSelect_ComposeVs();
+    g_mn_3d.on = 1;   /* BG0 of each player's main screen */
+    g_mn_3d.engine = 0;
+    g_mn_3d.extra = 1 << MN_ENGINE_P2;
     g_mn_scene = "PlayerSelectVs";
     mn_vs_reset_records();
     PlayerSelectMenu_Create(1, 0);   /* PlayerSelectMenu_StartMode1 */

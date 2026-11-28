@@ -1040,6 +1040,9 @@ static int apply_event_state(void) {
     memcpy(g_obj.prm, s_ev.prm, s_ev.n_obj * sizeof(ObjParam));
     memcpy(g_obj.ring_state, s_ev.ring, s_ev.n_ring);
     g_obj_stage = s_ev.vars;
+    W.check_x = g_obj_stage.check_x; /* data_022c4590.unk1C/unk20 live across the special stage:
+                                      * the respawn point of a later death */
+    W.check_y = g_obj_stage.check_y;
     y = s_ev.cam_y << 8;
     g_obj_camera[2].flags |= s_ev.cam_f;
     x = s_ev.cam_x << 8;

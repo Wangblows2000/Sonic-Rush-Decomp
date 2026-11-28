@@ -458,8 +458,11 @@ static void itembox_give(Obj *a, DcPlayer *p, s32 k) {
         if (g_dcp_hooks.add_life) g_dcp_hooks.add_life(g_dcp_hooks.ctx, p, 1);
         else W.lives++;
         break;
-    case 5: case 6:
+    case 5:
         if (g_obj_hooks.item) g_obj_hooks.item(g_obj_hooks.ctx, p, k);
+        break;
+    case 6:
+        Player_GiveBarrier(p);
         break;
     case 7:
         Player_GiveMagnet(p); /* v2: flags + attraction here, Magnet_Create via the item hook */
@@ -763,7 +766,9 @@ static void goal_state_spin(Obj *w) {
             goal_action_idle(w);
             w->wC = 0x60;
             obj_set_anim(w, 7);
-            obj_sfx(0x46);
+            obj_sfx_own_stop(w, 0);       /* NNS_SndPlayerStopSeq(unk1DC, 0): the spin sound ends */
+            obj_sfx_own_tempo(w, 0x100);  /* NNS_SndPlayerSetTempoRatio(unk1DC, 0x100) */
+            obj_sfx(0x46);                /* Sound_PlaySeqArcEx(0, 0, 0x46) */
             goal_sparkle(w, 0, 0, 0x1d0, 0);
             goal_sparkle(w, 0, 0, 0, 0x1d0);
             goal_sparkle(w, 0, 0, -0x1d0, 0);
@@ -776,7 +781,7 @@ static void goal_state_spin(Obj *w) {
         }
     }
     w->spr.speed = (s16)w->wC;
-    /* NNS_SndPlayerSetTempoRatio: sound module */
+    obj_sfx_own_tempo(w, w->wC << 2);   /* NNS_SndPlayerSetTempoRatio(unk1DC, unkC << 2) */
     if (!(w->w8 & 0xf))
         goal_sparkle(w, 0xf - (RAND() & 0x1f), 0xf - (RAND() & 0x1f), 0, 0);
 }
@@ -841,7 +846,8 @@ static void goal_on_hit(ObjBox *a, ObjBox *b) {
     if (t3 != NULL) {
         stage_clear_goal(t0, t3);
         goal_action_spin(t0, t3->move_x);
-        obj_sfx(0x45);
+        obj_sfx_own_stop(t0, 0);      /* NNS_SndPlayerStopSeq(unk1DC, 0) */
+        obj_sfx_own(t0, 0x45, -1);    /* Sound_PlaySeqArcEx(unk1DC, 0, 0x45): the spin, on the ring's handle */
         t0->coll[0].flags |= 0x1000;
     }
     t0->h.obj_flags |= 2;
@@ -930,7 +936,13 @@ static void marker_on_hit(ObjBox *a, ObjBox *b) {
         int slot = g_obj.n_players > 1 && g_obj.players[1].p == p ? 2 : 1;
         if (o->vs_touched & slot)
             return;
+        if (o->vs_touched == 0) {   /* the other console's marker still stands: its look before the hit */
+            o->vs_alt = o->spr;
+            o->has_vs_alt = 1;
+        }
         o->vs_touched |= (u8)slot;
+        if (o->vs_touched == 3)
+            o->has_vs_alt = 0;
         g_obj_stage.check_player = p;
     }
     if (p != NULL) {

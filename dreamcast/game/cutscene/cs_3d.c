@@ -188,17 +188,23 @@ static void inst_matrix(const CsInst *in, dcm_mtx_t *m) {
     m->m[3][2] = in->trans[2];
 }
 
+/* the frame an animation of nf frames shows: the loop wraps in the caller, without the loop flag
+ * Model_AnimateMdl holds the last frame (end - 1) of each animation on its own */
+static float anim_frame(const CsInst *in, int nf) {
+    return in->noloop && in->frame > (float)(nf - 1) ? (float)(nf - 1) : in->frame;
+}
+
 static void pose(const CsInst *in, dcm_mtx_t *pal, u8 *vis) {
     static dcm_local_t loc[DCM_MAX_JOINTS];
     const dcm_model_t *md = &in->model->mdl;
     if (in->jnt && in->jnt->set.hdr && in->jnt_idx >= 0 && in->jnt_idx < in->jnt->set.hdr->num_anims)
-        dca_sample(&in->jnt->set, in->jnt_idx, in->frame, md, loc);
+        dca_sample(&in->jnt->set, in->jnt_idx, anim_frame(in, in->jnt->set.anims[in->jnt_idx].num_frames), md, loc);
     else
         dcm_bind_locals(md, loc);
     dcm_pose(md, loc, pal);
     if (vis) {
         if (in->vis && in->vis->set.hdr && in->vis_idx >= 0 && in->vis_idx < in->vis->set.hdr->num_anims)
-            dca_visibility(&in->vis->set, in->vis_idx, in->frame, md, vis);
+            dca_visibility(&in->vis->set, in->vis_idx, anim_frame(in, in->vis->set.anims[in->vis_idx].num_frames), md, vis);
         else
             dca_visibility(NULL, -1, 0, md, vis);
     }
@@ -215,7 +221,7 @@ int cs3d_joint_pos(const CsInst *in, const char *name, float out[3]) {
         return 0;
     md = &in->model->mdl;
     if (in->jnt && in->jnt->set.hdr && in->jnt_idx >= 0 && in->jnt_idx < in->jnt->set.hdr->num_anims)
-        dca_sample(&in->jnt->set, in->jnt_idx, in->frame, md, loc);
+        dca_sample(&in->jnt->set, in->jnt_idx, anim_frame(in, in->jnt->set.anims[in->jnt_idx].num_frames), md, loc);
     else
         dcm_bind_locals(md, loc);
     dcm_world(md, loc, world);
@@ -247,7 +253,7 @@ static const dcm_matstate_t *matstates(const CsInst *in) {
         nf = a->set.anims[in->mat_idx].num_frames;
         f = (int)in->frame;
         if (nf > 0)
-            f %= nf;
+            f = in->noloop ? (f > nf - 1 ? nf - 1 : f) : f % nf;
         if (!any) {
             dcm_matstate_init(md, st);
             any = 1;

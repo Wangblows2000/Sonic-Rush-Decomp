@@ -281,7 +281,7 @@ static void Stage_Create_UI(void) {
      * popup (CheckpointTimePopup) uses its top-right place */
     if (W.mode == 2)
         Hud_SetFlags(Hud_GetFlags() | 0x40000000);
-    if (W.flags & 8) {
+    if (W.flags & 0x48) {   /* Stage_Create: unk18 & 8 (a demo start point) or & 0x40 (back from a special stage) */
         /* Stage_Create with gGameState.unk18 & 8 (DemoPlay_Create: a start point): no
          * title card, the timer runs at once; boss acts get the boss panel here */
         if (!UI_NORMAL_STAGE()) {
@@ -297,6 +297,10 @@ static void Stage_Create_UI(void) {
     } else {
         StageTitleCard_Create(s_player);
     }
+    if (W.flags & 0x40) {   /* Stage_Create's tail: unk18 &= ~0x40, BrightnessFade_Create(0x43, 0x100) */
+        W.flags &= ~0x40u;
+        BrightnessFade_Create(0x43, 0x100);
+    }
     s_timer = W.frame;
 }
 
@@ -308,7 +312,13 @@ void ui_stage_start(int zone, int act, int character) {
         /* DemoPlay_Create: Stage_ResetProgress, then gGameState.unk18 |= 4 (| 8 with a
          * start point). demo_start sets them before the stage is built: keep them. */
         u32 demo = W.mode == 3 ? (W.flags & 0xc) : 0;
-        Stage_ResetProgress(); /* StageEntry_Start */
+        /* StageEntry_StartFromSpecialStage: no Stage_ResetProgress; gGameState.unk18 keeps 0x40
+         * (the caller sets it before the stage entry, main.c spawn_player) */
+        u32 special = W.flags & 0x40;
+        if (!special)
+            Stage_ResetProgress(); /* StageEntry_Start */
+        else
+            W.flags = 0x40;
         W.flags |= demo;
     }
     G.fail_flags &= ~3u;       /* new stage entry: data_022c4590 reset runs */

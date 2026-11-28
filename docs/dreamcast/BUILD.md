@@ -116,7 +116,7 @@ behaves as the release game.
 | --- | --- |
 | `SRDC_START=<n>` | boot straight into stage `n` (index into `k_stages` in `main.c`) |
 | `SRDC_STARTPOS="x y"` | that stage starts the player at (x, y) |
-| `SRDC_SPAWN="x y [tension]"` | the first stage starts the player at (x, y), again after the title card; position trace every 30 frames |
+| `SRDC_SPAWN="x y [tension [boost]]"` | the first stage starts the player at (x, y), again after the title card; position trace every 30 frames; boost 1 starts a boost (a special wheel entry) |
 | `SRDC_SPECIAL=<frame>` | enter the act's special stage at that act frame |
 | `SRDC_DEBUGDIR=<dir>` | copy every file in `<dir>` to `/cd/debug/` (`chara.txt` "1" = Blaze, `extra.txt` = Extra Zone start) |
 | `SRDC_AUTOCLEAR=<frame>` | clear every act (or boss) at that stage frame |

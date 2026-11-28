@@ -24,14 +24,37 @@ typedef struct PauseWork {
     s16 val;          /* 0x00A frame opening */
     UiSpr spr[4];     /* 0x020 frame, title, entry 0, entry 1 */
     struct { s32 x, y; } pos[4]; /* 0x140 */
-    s16 mark[2];      /* 0x160 / 0x162 selection bump */
+    s16 mark[3];      /* 0x160 / 0x162 selection bump (one per shown entry) */
     s32 unk164, unk168, unk16C, unk170; /* sound archive / ids */
     u16 trig;         /* 0x176 */
     int quitting;     /* gTaskCurrent->fn == PauseMenu_Main_Quit */
     int active;
+    /* native: the entries shown, in order (PE_*); the DS has CONTINUE and GO BACK (only once the
+     * stage is not new). RESTART is added here (no sprite of its own in ac_fix_pause) */
+    u8 ent[3];
+    int n_ent;
+    int vs;           /* Battle Play: no fades, the result is returned to main.c */
+    int result;       /* ui_vs_pause_frame: 0 open, 1 resume, 2 restart, 3 exit */
+    int fade_kind;    /* the fade the quit / restart waits for */
 } PauseWork;
+enum { PE_RESUME, PE_RESTART, PE_EXIT };
+
+/* the RESTART label: ink mask (1 = ink) of 8 px glyphs, set once by main.c from the name plate font */
+static u8 s_label[8 * 8 * 8];
+static int s_label_w;
+void ui_pause_set_restart_label(const unsigned char *mask, int w, int h) {
+    int r;
+    if (!mask || w <= 0 || w > 64 || h != 8) {
+        s_label_w = 0;
+        return;
+    }
+    for (r = 0; r < 8; r++)   /* the mask rows are 64 wide (menus_text_mask(.., 64, 8)) */
+        memcpy(s_label + r * w, mask + r * 64, (size_t)w);
+    s_label_w = w;
+}
 
 static PauseWork s_pause;
+static int s_extra_pause;   /* ui_extra_pause_*: 1 open over the Extra boss, 2 quit chosen */
 
 int PauseMenu_IsActive(void) { return s_pause.active; }
 
@@ -54,28 +77,39 @@ static void PauseMenu_HighlightSelection(PauseWork *w) {
     (void)w;
 }
 
-void PauseMenu_Create(int alt) {
+static void pause_create(int alt, int vs) {
     PauseWork *w = &s_pause;
     u16 i, a, b, c;
     s32 lang;
-    if (g_ui_bright_main != 0)                 /* gDisplayMain.unk48 */
-        return;
-    if (W.flags & 0x20)                        /* VS */
-        return;
-    if (g_ui_bright_sub != 0)
-        return;
-    if (g_obj_stage.check_time == W.frame)     /* data_022c4590.unk18 == gGameState.unk20 */
-        return;
+    if (!vs) {
+        if (g_ui_bright_main != 0)             /* gDisplayMain.unk48 */
+            return;
+        if (W.flags & 0x20)                    /* VS: the DS has no pause here (native: ui_vs_pause_open) */
+            return;
+        if (g_ui_bright_sub != 0)
+            return;
+        if (g_obj_stage.check_time == W.frame) /* data_022c4590.unk18 == gGameState.unk20 */
+            return;
+    }
     if (w->active)
         return;
     memset(w, 0, sizeof(*w));
     w->active = 1;
+    w->vs = vs;
     if (g_ui_hooks.music_pause)                /* System_Freeze + pause players 3..9 */
         g_ui_hooks.music_pause(g_ui_hooks.ctx, 1);
     /* StoryProgress_IsStageNew(): the menus module via g_ui_hooks.stage_new */
     if (g_ui_hooks.stage_new)
         G.stage_new = (u8)(g_ui_hooks.stage_new(g_ui_hooks.ctx) != 0);
-    if (!G.stage_new || W.mode == 2)
+    if (vs)
+        G.stage_new = 0;
+    /* native entries: CONTINUE, RESTART (not over the extra boss / special stage), GO BACK */
+    w->ent[w->n_ent++] = PE_RESUME;
+    if (!alt && !s_extra_pause && s_label_w)
+        w->ent[w->n_ent++] = PE_RESTART;
+    if (!G.stage_new || W.mode == 2 || vs)
+        w->ent[w->n_ent++] = PE_EXIT;
+    if (w->n_ent > 1)
         w->flags |= 2;
     if (alt) {
         w->flags &= ~2;
@@ -97,7 +131,7 @@ void PauseMenu_Create(int alt) {
     UiSpr_Init(&w->spr[3], UI_RES_PAUSE, 0, 0);
     b = 2;
     a = 3;
-    if (W.mode == 2 || W.mode == 4)
+    if (W.mode == 2 || W.mode == 4 || vs)
         a++;
     lang = ui_lang();
     b += (u16)(lang * 3);
@@ -115,7 +149,7 @@ void PauseMenu_Create(int alt) {
     if (w->flags & 2) {
         w->pos[1].x = 0x6000;
         w->pos[1].y = 0x4000;
-        w->max = 1;
+        w->max = (s16)(w->n_ent - 1);
         PauseMenu_HighlightSelection(w);
     } else {
         w->pos[1].x = 0x6000;
@@ -124,6 +158,29 @@ void PauseMenu_Create(int alt) {
     }
     w->flags |= 0x18;
     sfx(w->unk164, w->unk168);
+}
+void PauseMenu_Create(int alt) { pause_create(alt, 0); }
+
+/* three entries: the panel is taller by 7 px and the buttons are 13 px apart */
+static int pause_extra(const PauseWork *w) { return w->n_ent > 2 ? 0x700 : 0; }
+
+/* RESTART: a button of the pause sprites' colours (62 x 11 at the 13 px pitch) with the label in the
+ * name plate font, at button y (DS screen px) */
+static void draw_restart(int y, int selected) {
+    int r, c, x0 = 101 + (62 - s_label_w) / 2;
+    u32 bg = selected ? 0xff005aff : 0xff002d80, fg = selected ? 0xffffffff : 0xff8090c0;
+    ui_emit_flat(UI_SP_SCREEN, 101, (float)y, 62, 11, selected ? 0xffffffff : 0xff8090c0);
+    ui_emit_flat(UI_SP_SCREEN, 102, (float)y + 1, 60, 9, bg);
+    for (r = 0; r < 8; r++)
+        for (c = 0; c < s_label_w; c++) {
+            int e = c;
+            if (!s_label[r * s_label_w + c])
+                continue;
+            while (e + 1 < s_label_w && s_label[r * s_label_w + e + 1])
+                e++;
+            ui_emit_flat(UI_SP_SCREEN, (float)(x0 + c), (float)(y + 2 + r), (float)(e - c + 1), 1, fg);
+            c = e;
+        }
 }
 
 static void PauseMenu_Draw(PauseWork *w) {
@@ -135,14 +192,14 @@ static void PauseMenu_Draw(PauseWork *w) {
         w->state = 1;
         return;
     case 1:
-        w->val = (s16)ObjShift_SetFromRef(w->val, 0xc00, 0, 1, 0x800, 0x200);
-        if (w->val == 0xc00) {
+        w->val = (s16)ObjShift_SetFromRef(w->val, 0xc00 + pause_extra(w), 0, 1, 0x800 + pause_extra(w), 0x200);
+        if (w->val == 0xc00 + pause_extra(w)) {
             w->state = 2;
             w->flags &= ~0x18;
         }
         break;
     case 2:
-        w->val = (s16)ObjShift_Set(w->val, 0x800, 1, 0x400, 0x200);
+        w->val = (s16)ObjShift_Set(w->val, 0x800 + pause_extra(w), 1, 0x400, 0x200);
         break;
     case 3:
         break;
@@ -160,21 +217,34 @@ static void PauseMenu_Draw(PauseWork *w) {
     if (!(w->flags & 8)) {
         if (w->flags & 2)
             w->spr[1].y -= (w->val - 0x800) >> 8;
+
         ui_emit_spr(&w->spr[1], UI_SP_SCREEN);
     }
     if (w->flags & 0x10)
         return;
     if (!(w->flags & 2))
         return;
-    w->spr[2].y -= w->mark[0];
-    w->spr[3].y += w->mark[1];
-    if (w->mark[0] > 0)
-        w->mark[0]--;
-    if (w->mark[1] > 0)
-        w->mark[1]--;
-    /* PauseMenu_HighlightSelection: palette[cur] on entry cur, LUT-dimmed on the other */
-    ui_emit(&w->spr[2], UI_SP_SCREEN, 0x1000, 0x1000, 0, 0xffffffff, w->sel == 0 ? 0 : UI_VAR_DIM);
-    ui_emit(&w->spr[3], UI_SP_SCREEN, 0x1000, 0x1000, 0, 0xffffffff, w->sel == 1 ? 0 : UI_VAR_DIM);
+    {   /* the entries top to bottom: slot y of the DS buttons (CONTINUE 84, GO BACK 97; three: 77 / 90 / 103) */
+        int k, three = w->n_ent > 2;
+        for (k = 0; k < w->n_ent; k++) {
+            int sel = w->sel == k, dy = k == 0 ? -w->mark[k] : w->mark[k];
+            if (w->ent[k] == PE_RESTART) {
+                draw_restart(three ? 90 + dy : 97 + dy, sel);
+                continue;
+            }
+            {
+                UiSpr *sp = &w->spr[w->ent[k] == PE_RESUME ? 2 : 3];
+                sp->y = (s16)(sp->y + dy + (three ? (k == 0 ? -7 : 6) : 0));
+                ui_emit(sp, UI_SP_SCREEN, 0x1000, 0x1000, 0, 0xffffffff, sel ? 0 : UI_VAR_DIM);
+            }
+        }
+        if (w->mark[0] > 0)
+            w->mark[0]--;
+        if (w->mark[1] > 0)
+            w->mark[1]--;
+        if (w->mark[2] > 0)
+            w->mark[2]--;
+    }
 }
 
 /* PauseMenu_QuitToMap: SaveData_StoreLives + SceneChange_ToZoneMap / ZoneActSelect */
@@ -183,10 +253,15 @@ static void PauseMenu_QuitToMap(void) {
     ui_request_exit(UI_EXIT_QUIT);
 }
 
-static int s_extra_pause;   /* ui_extra_pause_*: 1 open over the Extra boss, 2 quit chosen */
 static void PauseMenu_Main_Quit(PauseWork *w) {
     if (BrightnessFade_IsDone()) {
+        int restart = w->result == 2;
         PauseMenu_Destroy();
+        if (restart) {
+            /* native: the act again from its start (main.c loads the stage again; lives are kept) */
+            ui_request_exit(UI_EXIT_RESTART);
+            return;
+        }
         if (s_extra_pause) {
             /* zone 8 act 2: ExtraBoss_Shutdown, Task_DestroyByTag(1..4),
              * SceneChange_ToPlayerSelectMenuMode0 (main.c / menus) */
@@ -275,11 +350,21 @@ void PauseMenu_Main(const InputState *in) {
     }
     PauseMenu_Draw(w);
     if (trig & 1) {
-        switch (w->sel) {
-        case 0:
+        switch (w->ent[w->sel]) {
+        case PE_RESUME:
             w->flags |= 1;
             break;
-        case 1:
+        case PE_RESTART:
+            w->result = 2;
+            if (w->vs)
+                return;
+            BrightnessFade_Create(4, 0x100);
+            w->quitting = 1;
+            return;
+        case PE_EXIT:
+            w->result = 3;
+            if (w->vs)
+                return;
             if (W.mode == 2)
                 BrightnessFade_Create(4, 0x100);
             else
@@ -292,4 +377,38 @@ void PauseMenu_Main(const InputState *in) {
         return;
     sfx(w->unk164, w->unk168);
     PauseMenu_Destroy();
+}
+
+/* Battle Play (native: the DS has no pause in a Vs race). main.c opens the menu when a player
+ * presses START, then calls ui_vs_pause_frame every frame with that player's pad (the pausing
+ * player controls the menu); main.c draws the quads with ui_draw_tr in the TR list after the viewports. 0 open, 1 resume, 2 restart the
+ * race, 3 exit. START / B resume as on the stage pause. No fades: the race loop acts at once. */
+void ui_vs_pause_open(void) {
+    g_ui_bright_main = g_ui_bright_sub = 0;
+    pause_create(0, 1);
+    s_pause.result = 0;
+}
+int ui_vs_pause_frame(const InputState *in) {
+    int res;
+    if (!s_pause.active)
+        return 1;
+    ui_cmd_reset();
+    g_ui_layer = UI_LAYER_PAUSE;
+    s_pause.result = 0;
+    PauseMenu_Main(in);
+    res = s_pause.result;
+    if (res == 0 && !s_pause.active)
+        res = 1;
+    if (res) {
+        PauseMenu_Destroy();
+        ui_cmd_reset();
+        return res;
+    }
+    return 0;   /* main.c draws the quads (ui_draw_tr) in the TR list */
+}
+void ui_vs_pause_draw(void) {
+    if (!s_pause.active)
+        return;
+    ui_draw_tr();
+    ui_cmd_reset();
 }

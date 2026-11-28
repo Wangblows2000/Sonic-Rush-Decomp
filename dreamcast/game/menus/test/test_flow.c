@@ -522,7 +522,7 @@ static void test_zonemap_model(const char *menus_dir) {
                 bg3 = i;
         }
         CHECK(mark > bg3 && bg3 >= 0);              /* over the map BG3 */
-        CHECK(mn_3d_band(&z0, &z1) == 1 && z1 > z0 + 10.0f);
+        CHECK(mn_3d_band(0, &z0, &z1) == 1 && z1 > z0 + 10.0f);
         s_nv = 0;
         dcm_host_emit = count_vertex;
         menus_draw_list(0);

@@ -47,7 +47,8 @@ enum {
     UI_EXIT_QUIT = 2,        /* PauseMenu "GO BACK"/"QUIT": PauseMenu_QuitToMap     */
     UI_EXIT_GAME_OVER = 3,   /* GameOverSeq_Main -> SceneChange_ToSegaLogo          */
     UI_EXIT_TRY_AGAIN = 4,   /* time attack: SceneChange_ToTryAgain                 */
-    UI_EXIT_VS_RESULTS = 5   /* VS mode: ResultsScreen_Create (not translated here) */
+    UI_EXIT_VS_RESULTS = 5,  /* VS mode: ResultsScreen_Create (not translated here) */
+    UI_EXIT_RESTART = 6      /* native: pause menu RESTART: the act again from its start        */
 };
 /* gGameState.unk10 */
 enum { UI_MODE_STORY = 0, UI_MODE_VS = 1, UI_MODE_TIME_ATTACK = 2 };
@@ -155,6 +156,8 @@ void ui_stage_exit(s32 kind);
 typedef struct UiHooks {
     void *ctx;
     void (*sfx)(void *ctx, s32 arc, s32 id);   /* Sound_PlaySeqArc / _PlaySeqArcEx */
+    void (*sfx_handle)(void *ctx, s32 arc, s32 id); /* Sound_PlaySeqArc(w->unk1634, arc, id): ClearDemo's tally roll */
+    void (*sfx_stop)(void *ctx);               /* NNS_SndPlayerStopSeq(w->unk1634, 0) */
     void (*voice)(void *ctx, s32 arc, s32 id); /* Sound_PlayVoice */
     void (*music)(void *ctx, s32 id);          /* Sound_PlaySeq(0, id); -1 = NNS_SndStopSoundAll */
     void (*music_pause)(void *ctx, int on);    /* pause menu: NNS_SndPlayerPauseByPlayerNo(3..9) */
@@ -241,5 +244,12 @@ void hud_ctx_load(const void *src);
 /* viewport rows vy .. vy + vh; rank 1 / 2 = FixVsHud (0: none) */
 void ui_vs_hud_draw(const DcPlayer *p, u32 frame, int vy, int vh, int rank);
 void ui_vs_hud_reset(void);   /* a new race */
+/* Battle Play pause menu (native, ui_pause.c): open on START, then every frame (a later frame than
+ * the START press) with the pausing player's pad; 0 open, 1 resume, 2 restart, 3 exit. Draws itself. */
+void ui_vs_pause_open(void);
+int ui_vs_pause_frame(const InputState *in);
+void ui_vs_pause_draw(void);   /* in the TR list while paused */
+/* the RESTART entry's label, an 8 px high ink mask, 64 bytes a row (menus_text_mask(text, m, 64, 8)), w used; without it the entry is absent */
+void ui_pause_set_restart_label(const unsigned char *mask, int w, int h);
 int ui_vs_titlecard_draw(void);   /* the race start: the original title card over both viewports */
 #endif

@@ -295,6 +295,7 @@ static void PlayerDemoModel_LoadScene(PdModel *w) {
         in->model = &w->models[j];
         in->scale[0] = in->scale[1] = in->scale[2] = 1.0f;
         in->rot[0] = in->rot[4] = in->rot[8] = 1.0f;
+        in->noloop = 1;   /* Model_SetAnimation clears flags & 3 only: no loop flag in PlayerDemo */
         if (w->mflags[j] & 2)
             in->scale[0] = in->scale[1] = in->scale[2] = 0x3ddf10 / 4096.0f;
         if (w->mflags[j] & 4) {
@@ -386,10 +387,7 @@ static void PlayerDemoModel_DrawModels(PdModel *w) {
         if ((s8)i == w->sky)
             continue;   /* drawn by PlayerDemoModel_DrawCurrentModel at the camera */
         cs3d_add(in);
-        in->frame += 1.0f;   /* Model_Animate */
-        if (in->jnt && in->jnt->set.hdr && in->jnt_idx < in->jnt->set.hdr->num_anims &&
-            in->frame >= in->jnt->set.anims[in->jnt_idx].num_frames)
-            in->frame = 0;
+        in->frame += 1.0f;   /* Model_Animate: no loop flag, each animation holds its last frame (cs3d) */
     }
 }
 static void PlayerDemoModel_DrawCurrentModel(PdModel *w) {
@@ -402,9 +400,6 @@ static void PlayerDemoModel_DrawCurrentModel(PdModel *w) {
     in->trans[2] = w->cam_a[2];
     cs3d_add(in);
     in->frame += 1.0f;
-    if (in->jnt && in->jnt->set.hdr && in->jnt_idx < in->jnt->set.hdr->num_anims &&
-        in->frame >= in->jnt->set.anims[in->jnt_idx].num_frames)
-        in->frame = 0;
 }
 static void PlayerDemoModel_State_Play(void) {
     PdModel *w = &s_pm;
