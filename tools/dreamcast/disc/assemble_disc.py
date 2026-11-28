@@ -312,8 +312,11 @@ def assemble(root, out, first_read, coverage_exe=None, routes_exe=None):
         # relative paths from build/dreamcast: the object module keeps its directories in 64-byte buffers
         r = subprocess.run([str(Path(coverage_exe).resolve()), "player", "objects", os.path.join("sprites", "bac"),
                             "stages"] + stages, env=env, cwd=b, capture_output=True, text=True, check=True)
-        preload.write_text("".join(l + "\n" for l in r.stdout.splitlines() if l.startswith("res ")), encoding="utf-8",
-                           newline="\n")
+        res = [l for l in r.stdout.splitlines() if l.startswith("res ")]
+        if not res:   # objects_init refused the converted object data: it was written by another version
+            raise SystemExit("the converted object data (build/dreamcast/objects) does not match this program "
+                             "(objects_init failed in the coverage run): convert the objects again")
+        preload.write_text("".join(l + "\n" for l in res), encoding="utf-8", newline="\n")
     else:
         subprocess.run(["make", "-C", str(D.root / "dreamcast/game/objects"), "preload"], check=True,
                        stdout=subprocess.DEVNULL)

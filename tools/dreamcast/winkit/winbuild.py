@@ -144,23 +144,47 @@ def converters():
     ]
 
 
+def converter_key(sha, script):
+    """The ROM and the converter's own code: its folder's scripts and the shared sprite / audio
+    libraries the converters import. A kit with changed converters converts those parts again."""
+    h = hashlib.sha1(sha.encode())
+    dirs = sorted({(APP / script).parent, APP / "tools" / "dreamcast" / "sprites", APP / "tools" / "dreamcast" / "audio"})
+    for d in dirs:
+        for f in sorted(d.rglob("*.py")):
+            h.update(str(f.relative_to(APP)).replace("\\", "/").encode())
+            h.update(f.read_bytes())
+    return h.hexdigest()
+
+
 def convert(sha, lo, hi):
-    stamp = APP / "build" / "dreamcast" / "converted.sha1"
-    if stamp.is_file() and stamp.read_text().strip() == sha:
-        say("assets already converted from this ROM")
-        pct(hi)
-        return
-    if stamp.exists():
-        stamp.unlink()
+    """Each converter runs when the ROM or its code changed since it last ran (per-converter
+    stamps in build/dreamcast/converted/). A ROM-only stamp let a newer kit reuse data written
+    by an older converter: objects_init then refused the stale object table and the disc
+    assembly failed in the stage packs."""
+    sd = APP / "build" / "dreamcast" / "converted"
+    sd.mkdir(parents=True, exist_ok=True)
+    old = APP / "build" / "dreamcast" / "converted.sha1"   # older kits: ROM only, says nothing of the converters
+    if old.exists():
+        old.unlink()
     conv = converters()
     total = sum(c[3] for c in conv)
     done = 0
+    skipped = 0
     for label, script, args, w in conv:
-        say("@@SUB converting %s" % label)
-        py(script, *args)
+        stamp = sd / (label.replace(" ", "_") + ".key")
+        key = converter_key(sha, script)
+        if stamp.is_file() and stamp.read_text().strip() == key:
+            skipped += 1
+        else:
+            say("@@SUB converting %s" % label)
+            if stamp.exists():
+                stamp.unlink()
+            py(script, *args)
+            stamp.write_text(key)
         done += w
         pct(lo + (hi - lo) * done / total)
-    stamp.write_text(sha)
+    if skipped == len(conv):
+        say("assets already converted from this ROM")
 
 
 def make_disc(out_dir):
