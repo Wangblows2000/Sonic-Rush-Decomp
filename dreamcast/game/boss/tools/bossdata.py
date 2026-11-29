@@ -394,8 +394,8 @@ ASSETS = {
     # 0x41..0x45 (eff_missile, eff_bomb_up), BossEffect names of z53_act_lz7.narc
     "z53": [
         "mod__bs5_base__bs5_base.dcm",
-        "mod__bs1_neck__bs1_neck.dcm",
-        "mod__bs1_hammer__bs1_hammer.dcm",
+        "mod__bs1_neck__bs5_neck.dcm",
+        "mod__bs1_hammer__bs5_hammer.dcm",
         "mod__bs5_sky__bs5_sky.dcm",
         "narc__z13_act_lz7__bs1.dca",
         "narc__z53_act_lz7__bs5.dca",
@@ -619,6 +619,43 @@ def read_range(arm9, ov000, addr, size):
     raise ValueError("address %08x not in arm9/ov000" % addr)
 
 
+# Boss1_SetPalettes (zone 5, player slot 0, normal state): Boss_LoadModelPalettes writes the zone-5
+# act archive's bs5_{neck,ham}_0x_1p.nbfp over the named palettes of the bs1_neck / bs1_hammer
+# textures (names data_ov000_02364f9c / 02364fac, files data_ov000_02362c04 / 02362c44).  The
+# models' own palettes are the zone-1 colours, so zone 5 would show the Leaf Storm hammer.
+ZONE5_PALETTES = [
+    ("bs1_neck", "bs5_neck", ["boss01_01_pl", "boss01_02_pl", "boss01_03_pl", "boss01_04_pl"],
+     ["bs5_neck_00_1p.nbfp", "bs5_neck_01_1p.nbfp", "bs5_neck_02_1p.nbfp", "bs5_neck_03_1p.nbfp"]),
+    ("bs1_hammer", "bs5_hammer", ["boss01_00_pl", "boss01_01_pl", "boss01_05_pl", "boss01_06_pl"],
+     ["bs5_ham_00_1p.nbfp", "bs5_ham_01_1p.nbfp", "bs5_ham_02_1p.nbfp", "bs5_ham_03_1p.nbfp"]),
+]
+
+
+def write_zone5_models(extract, models_dir):
+    """mod__<src>__<dst>.dcm: bs1_neck / bs1_hammer with the zone-5 palettes (see ZONE5_PALETTES)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.join(here, "../../../../tools/dreamcast/models"))
+    sys.path.insert(0, os.path.join(here, "../../../../tools/dreamcast/sprites"))
+    import g3d
+    import nsbmd2dc
+    from nds_archive import open_narc, maybe_decompress
+    files = dict(open_narc(os.path.join(extract, "files", "narc", "z53_act_lz7.narc")).files)
+    for src, dst, names, members in ZONE5_PALETTES:
+        r = g3d.parse_bmd(open(os.path.join(extract, "files", "mod", src + ".nsbmd"), "rb").read())
+        tex = r["tex"]
+        pdata = bytearray(tex["palette_data"])
+        for nm, member in zip(names, members):
+            raw = maybe_decompress(files[member])
+            off = tex["palettes"][nm]["offset"]
+            pdata[off:off + len(raw)] = raw
+        tex["palette_data"] = bytes(pdata)
+        pkg, rep, _ = nsbmd2dc.convert_model(r["models"][0], tex)
+        fn = "mod__%s__%s.dcm" % (src, dst)
+        with open(os.path.join(models_dir, fn), "wb") as f:
+            f.write(nsbmd2dc.write_dcm(pkg))
+        print("zone-5 model %s (warnings %d)" % (fn, len(rep["warnings"])))
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--extract", default="extract/eur")
@@ -722,6 +759,7 @@ def main(argv):
     print("material animations: %d timing-table packages, %d effects with material / pattern / SRT sets" %
           (sum(1 for arc, m in ANIM_LENGTHS if converted("%s:%s" % (arc, m), mat_ext[m[m.rindex("."):]])),
            len(effmats)))
+    write_zone5_models(a.extract, a.models)
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "bossdata.bin"), "wb") as f:
         f.write(out)

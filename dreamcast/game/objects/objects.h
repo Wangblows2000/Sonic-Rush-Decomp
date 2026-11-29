@@ -86,7 +86,12 @@ typedef struct ObjStage {
     s32 ring_bonus;    /* data_022c4590.unk10 (rings * 10 at the goal)          */
     u8 check_idx;      /* data_022c4590.unk15 last marker index                 */
     u32 check_time;    /* data_022c4590.unk18 timer at the marker               */
-    DcPlayer *check_player; /* Battle Play: the player who took the last marker (each player keeps a checkpoint) */
+    /* Battle Play: each console had its own data_022c4590, so each player keeps a marker index and respawn point
+     * (the marker is hit in objects_frame_begin, before the players' frames swap their own W.check in:
+     * the shared W.check_x of that moment is lost, so the point travels here); vs_new: bit = player, taken since
+     * vs_after_players last ran */
+    u8 vs_idx[2], vs_new;
+    s32 vs_x[2], vs_y[2];
     s32 check_x, check_y; /* data_022c4590.unk1C / unk20 respawn point (px)     */
     s32 goal_state;    /* data_022c4590.unk40 (3 = goal touched again, TA mode) */
     u8 goal_reached;   /* native: goal touched                                  */

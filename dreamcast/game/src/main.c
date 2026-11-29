@@ -436,6 +436,8 @@ static void draw_player_model(pvr_list_t list)
     if(ui_titlecard_player_draw(&tsp, teye, tat, &ax, &ay, &tzoom)) {
         dcp_model_titlecard_view(&g_player, teye, tat, ax, ay, tzoom, UI_TC_MODEL_Z0, UI_TC_MODEL_Z1, &cam, &mdl);
         dcp_model_lights(&g_player, 0, &lights);
+        { float ls = ui_titlecard_light_scale(); int li, lj;   /* title card: lights fade in from black (shadow) */
+          for(li = 0; li < 3; li++) for(lj = 0; lj < 3; lj++) lights.col[li][lj] *= ls; }
         dcp_model_draw(&g_dcp_model, &g_player, list, &mdl, &cam, &lights);
         return;
     }
@@ -1257,6 +1259,7 @@ static MenuRequest run_vs_stage(MenuRequest r)
                 if(go) {   /* hidden under the title card; FixVsHud_Draw: ahead (x) = 1 */
                     const DcPlayer *o = i ? &g_player : &g_player2;
                     ui_vs_hud_draw(p, g_dcp_world.frame, i ? 256 : 0, (int)VS_VIEW_H, p->x > o->x ? 1 : 2);
+                    hud_ctx_save(g_vs_hud[i]);   /* Hud_Main advances the gauge here: keep it for this viewport's next frame */
                 }
                 fl = vs_fade_level(i);
                 if(fl > 0)
@@ -1692,6 +1695,7 @@ int main(int argc, char **argv)
             if(g_dbg_spawn_late_x || g_dbg_spawn_late_y) {   /* debug spawn: the place again, the title card is over */
                 g_player.x = g_dbg_spawn_late_x << 8; g_player.y = g_dbg_spawn_late_y << 8;
                 g_player.vel_x = g_player.vel_y = 0; g_player.gnd_vel = 0;
+                if(g_player.gimmick) { dcp_reset_gimmick_state(&g_player); g_player.gimmick = NULL; dcp_player_init_state(&g_player); }   /* let go of what the title-card run caught */
                 camera_snap_to_player(&g_player);   /* the objects of that place spawn now */
                 if(g_obj_ok) objects_respawn_view();
                 printf("debug: player placed at %d,%d after the title card\n", g_dbg_spawn_late_x, g_dbg_spawn_late_y);
@@ -1887,6 +1891,9 @@ int main(int argc, char **argv)
                 if(ok && g_player_ok) spawn_player(&lv);
             } else {
                 enter_front_end();
+                /* menus_stage_exit already started the new scene (ZoneMap_Start: SysSound_PlayBGM(4) at once, when the
+                 * pause menu quits to the map): enter_front_end stopped that music, start it again */
+                if(r.kind != MENU_REQ_UNAVAILABLE) menus_restart_bgm();
                 if(r.kind == MENU_REQ_UNAVAILABLE && r.scene && !strcmp(r.scene, "Ending")) run_ending(CS_ENDING, 7);
                 else if(r.kind == MENU_REQ_UNAVAILABLE && r.scene && !strcmp(r.scene, "ExtraEnding")) run_ending(CS_EXTRA_ENDING, 8);
                 else if(r.kind == MENU_REQ_UNAVAILABLE && r.scene && !strcmp(r.scene, "DemoScript4")) {

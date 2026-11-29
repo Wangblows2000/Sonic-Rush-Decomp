@@ -639,11 +639,15 @@ static void PlayerDemo_StartRepeatSE(PlayerDemo *o) {
 }
 
 /* ------------------------------------------------------------ script ops */
-static void PlayerDemo_StartCameraShake(PlayerDemo *p) {
-    if (p->shake_on)
+/* PlayerDemo_StartCameraShake(b, 0): PlayerDemoOp_CameraShake passes its argument (the shake length in
+ * frames: 30 in pdm_bsc_blz_1t / blz_c, 655 in pdm_bsc_ex_atk) as the work's timer at 0xc; with 0 it
+ * returns without a shake.  Before this the argument was dropped and the timer started at 0, so the
+ * shake ran until the demo ended. */
+static void PlayerDemo_StartCameraShake(PlayerDemo *p, s32 frames) {
+    if (frames == 0 || p->shake_on)
         return;
     p->shake_on = 1;
-    p->shake_timer = 0;   /* timer 0: decremented before the test, runs 0xffff... until the demo ends */
+    p->shake_timer = frames;
 }
 static void PlayerDemoCameraShake_Main(void) {
     PlayerDemo *p = &s_pd;
@@ -651,6 +655,7 @@ static void PlayerDemoCameraShake_Main(void) {
         return;
     p->shake_timer--;
     if (p->shake_timer == 0) {
+        cs_log("pdemo %d shake end", gPlayerDemoId);
         p->shake_on = 0;
         p->shake[0] = p->shake[1] = p->shake[2] = 0;
         return;
@@ -668,7 +673,7 @@ static void PlayerDemoOp_FadeFromWhite(PlayerDemo *s, s32 a) { if (!(s->flags & 
 static void PlayerDemoOp_FadeFromBlack(PlayerDemo *s, s32 a) { if (!(s->flags & 0x800000)) PlayerDemo_StartFade((u32)a, 5); }
 static void PlayerDemoOp_FadeToWhite(PlayerDemo *s, s32 a) { (void)s; PlayerDemo_StartFade((u32)a, 6); }
 static void PlayerDemoOp_FadeToBlack(PlayerDemo *s, s32 a) { (void)s; PlayerDemo_StartFade((u32)a, 7); }
-static void PlayerDemoOp_CameraShake(PlayerDemo *s, s32 a) { (void)a; PlayerDemo_StartCameraShake(s); }
+static void PlayerDemoOp_CameraShake(PlayerDemo *s, s32 a) { PlayerDemo_StartCameraShake(s, a); }
 static void PlayerDemoOp_StartTalkDemo(PlayerDemo *o, s32 v) {
     const s32 *t = (const s32 *)cs_sec("pd_talk", NULL);
     u8 i;

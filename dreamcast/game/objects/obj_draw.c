@@ -143,6 +143,7 @@ static struct {
     s32 z;              /* depth (24.8 px) */
     float scale;        /* base scale (RingEffect3D 0.5) */
     int rot;            /* disp_flags 0x100: StageObj_Draw3DEx builds R from the object's angles */
+    int billboard;      /* the arena rings: RingManager_Create sets matrix op 0x14 (SetCameraRotBillboard) */
     u16 rx, ry, rz;     /* DS angles: RotX(rx) * RotY(ry) * RotZ(rz) (rz = -(angle + grav_rot) << 8) */
     float scx, scy;     /* R's x / y scale (obj @0x44 / @0x46) */
 } s_3d;
@@ -326,9 +327,11 @@ void obj_draw(int list) {
         if (s_ring3d_ok)
             s = &s_ring3d;
     }
+    s_3d.billboard = s_boss;
     for (i = 0; i < ring_draw_count(); i++)
         if (ring_draw_get(i, &x, &y, &vf))
             draw_spr(s, (pvr_list_t)list, x >> 8, y >> 8, vf);
+    s_3d.billboard = 0;
     for (i = 0; i < ring_fx_max(); i++)
         if (ring_fx_get(i, &s))
             draw_spr(s, (pvr_list_t)list, s->x, s->y, 0);
@@ -726,6 +729,25 @@ static void spr3d_emit(const Texture *t, int bank, pvr_list_t list, const DsprIm
             dx[i] = vx * m[0][0] + vy * m[1][0];
             dy[i] = vx * m[0][1] + vy * m[1][1];
             dz[i] = vx * m[0][2] + vy * m[1][2];
+        }
+    } else if (s_3d.boss && s_3d.billboard) {
+        /* Model_MatrixOp_SetCameraRotBillboard (Model_TransposeRotBillboard): the rotation is the camera's
+         * turned back with its y row (0, 1, 0): the quad's x runs along the camera's right axis, y stays
+         * up, so a ring on the arena circle faces the camera however the camera has gone round it
+         * (before this it kept the plane z = const and was seen edge-on from the side of the arena) */
+        float rxw = cam.view.m[0][0], rzw = cam.view.m[2][0], rl = sqrtf(rxw * rxw + rzw * rzw);
+        if (rl > 1e-4f) {
+            rxw /= rl;
+            rzw /= rl;
+        } else {
+            rxw = 1.0f;
+            rzw = 0.0f;
+        }
+        for (i = 0; i < 4; i++) {
+            float vx = hf ? -qx[i] : qx[i];
+            dx[i] = vx * rxw;
+            dy[i] = vf ? -qy[i] : qy[i];
+            dz[i] = vx * rzw;
         }
     } else {
         for (i = 0; i < 4; i++) {

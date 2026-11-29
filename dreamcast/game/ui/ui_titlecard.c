@@ -93,6 +93,7 @@ struct TcWork {
     s16 unk4d8;
     u16 unk8CC;
     s16 unk8CE;
+    s32 light;               /* NNS_G3dGlbLightColor lerp 0 (silhouette) .. 0x1000 (stage lights) */
     s32 model_scale;         /* player obj unk24C (0x199 .. 0x1000) */
     s32 model_x, model_y;    /* player model screen position (20.12, DS screen) */
     s32 cam_h;               /* FX_Div(cos, sin) * 0x60 of the stage perspective angle
@@ -811,6 +812,7 @@ static void StageTitleCard_State_RestoreColors(TcWork *w) {
         w->unk8CE = 0x1000;
         w->fn474 = StageTitleCard_State_RestoreDisplay;
     }
+    w->light = w->unk8CE;      /* NNS_G3dGlbLightColor(i, Lerp(0, stage colour, unk8CE)) */
     if ((W.zone == 8 && W.act == 2) || UI_NORMAL_STAGE()) {
         g_ui_bright_sub = (s16)((FX_Mul(w->unk8CE, -0x10000) + 0x10000) >> 12);
         w->unk4d8 = (s16)((FX_Mul(w->unk8CE, -0x1f000) + 0x1f000) >> 12);
@@ -918,6 +920,7 @@ void StageTitleCard_Create(DcPlayer *p) {
     w->y484 = p ? p->y : 0;
     w->flags |= 0x80025;
     w->unk4d8 = 0x1f;
+    w->light = 0;              /* StageTitleCard_Create: NNS_G3dGlbLightColor(0..2, 0): the model is a shadow */
     w->fn180.unk68 = 0;        /* unk1E8: first zone-name word */
     w->fn1f0.unk68 = 0x10000;  /* unk258: second word 16 px lower */
     w->fn1f0.delay = 0xf;      /* unk25C: ... and 15 frames later */
@@ -1050,4 +1053,10 @@ int ui_titlecard_player_view(s32 *scale, s32 *x, s32 *y) {
     if (y)
         *y = s_tc.model_y;
     return 1;
+}
+
+/* Light colour scale of the title card's player model: the DS zeroes the three light colours at
+ * StageTitleCard_Create and lerps them to the stage's in StageTitleCard_State_RestoreColors. */
+float ui_titlecard_light_scale(void) {
+    return s_tc.active ? s_tc.light / 4096.0f : 1.0f;
 }

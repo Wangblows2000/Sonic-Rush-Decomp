@@ -620,7 +620,9 @@ static void GmkSpecial_OnHit(ObjBox *a, ObjBox *b) {
 }
 Obj *GmkSpecial_Create(ObjParam *p, s32 b, s32 c) {
     Obj *w;
-    if (W.mode == 2 || W.mode == 1 || W.mode == 4) { /* (|| gGameState.unk0 == 1) */
+    /* gGameState.unk0 == 1: Blaze has no special stages (her Sol Emeralds come from the story) */
+    if (W.mode == 2 || W.mode == 1 || W.mode == 4
+        || (g_obj.n_players > 0 && g_obj.players[0].p != NULL && g_obj.players[0].p->chara == 1)) {
         p->x0 = 0xff;
         return NULL;
     }

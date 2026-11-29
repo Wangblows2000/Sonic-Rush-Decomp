@@ -71,6 +71,14 @@ void sp_input_reset(void) {
 }
 
 int sp_legend_pending(void) { return s_legend; }
+/* the "move" steering hint (the DS stylus demonstration, HUD frames 0x17c..0x258): shown until the
+ * player has steered or the window has passed once in this session, not on every special stage */
+static int s_hint = 1;
+int sp_hint_pending(void) {
+    if (g_sp_pad.steer && gSpecialStageWork && gSpecialStageWork->taskC == 1)
+        s_hint = 0;
+    return s_hint;
+}
 void special_show_legend(int on) { s_legend = on; }
 
 static u16 ds_bits(u32 b) {
@@ -204,6 +212,8 @@ void sp_input_update(const InputState *in) {
     }
     if (!p)
         return;
+    if (s_hint && gSpecialStageHud && gSpecialStageHud->unkAE0 >= 0x258)
+        s_hint = 0;
     if (p->unk228 == 0xa && p->unk128) {
         /* Trick Spring sequence open: the numbered inputs only */
         u32 e = 0;

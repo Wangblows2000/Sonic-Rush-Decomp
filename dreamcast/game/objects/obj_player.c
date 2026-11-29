@@ -221,6 +221,18 @@ static s32 hook_obj_probe(void *ctx, DcPlayer *p, s32 x, s32 y, u32 flags, u32 d
     return colmap_probe_for_obj(p, x, y, flags, dir, angle, attr);
 }
 
+/* Player_ResetGimmickState: unk3EC = unk3EE = unk3F0 = unk3F4 = unk3F8 = unk3FC = 0 */
+static void hook_gimmick_reset(void *ctx, DcPlayer *p) {
+    ObjPlayerCtx *pc = obj_player_ctx(p);
+    (void)ctx;
+    if (pc != NULL) {
+        pc->g3EC = pc->g3EE = 0;
+        pc->g3F0 = pc->g3F4 = pc->g3F8 = pc->g3FC = 0;
+    }
+    if (g_obj.prev_hooks.gimmick_reset)
+        g_obj.prev_hooks.gimmick_reset(g_obj.prev_hooks.ctx, p);
+}
+
 void obj_player_install_hooks(void) {
     g_obj.prev_hooks = H;
     H.anim = hook_anim;
@@ -228,6 +240,7 @@ void obj_player_install_hooks(void) {
     H.atkdef = hook_atkdef;
     H.spawn_ring = hook_spawn_ring;
     H.effect = hook_effect;
+    H.gimmick_reset = hook_gimmick_reset;
     g_dcp_col.obj_ctx = NULL;
     g_dcp_col.obj_probe = hook_obj_probe;
 }

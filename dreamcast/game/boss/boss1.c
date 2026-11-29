@@ -2522,9 +2522,10 @@ void *Boss1_Create(const ObjParam *a, s32 x, s32 y) {
 int boss1_load(void) {
     static const char *const files[4] = {"mod__bs1_base__bs1_base.dcm", "mod__bs1_neck__bs1_neck.dcm",
                                          "mod__bs1_hammer__bs1_hammer.dcm", "mod__bs1_sky__bs1_sky.dcm"};
-    /* BossStage5_OnModelLoaded: data_02074388 = bs5_base, bs1_neck, bs1_hammer, bs5_sky */
-    static const char *const files5[4] = {"mod__bs5_base__bs5_base.dcm", "mod__bs1_neck__bs1_neck.dcm",
-                                          "mod__bs1_hammer__bs1_hammer.dcm", "mod__bs5_sky__bs5_sky.dcm"};
+    /* BossStage5_OnModelLoaded: data_02074388 = bs5_base, bs1_neck, bs1_hammer, bs5_sky; neck and hammer with
+     * the zone-5 palettes Boss1_SetPalettes loads (bossdata.py ZONE5_PALETTES) */
+    static const char *const files5[4] = {"mod__bs5_base__bs5_base.dcm", "mod__bs1_neck__bs5_neck.dcm",
+                                          "mod__bs1_hammer__bs5_hammer.dcm", "mod__bs5_sky__bs5_sky.dcm"};
     int i, r = 0, z5 = Boss1_Unk_ov000_022cc6d4();
     for (i = 0; i < 4; i++)
         if (!data_ov000_02369ad0[i].loaded)

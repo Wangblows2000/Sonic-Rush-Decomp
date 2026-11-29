@@ -268,6 +268,12 @@ static void Stage_Create_UI(void) {
         G.frame24 = 0;
     }
     Player_Create_InitProgress();
+    /* Player_Create: if (!(gGameState.unk18 & 0x20)) gGameState.unk20 = data_022c4590.unk18: a respawn
+     * continues at the checkpoint's time (0 on a fresh stage). Without it the timer restarted at 0 while
+     * the checkpoint time stayed, and Player_UpdateUnderwater (unk18 + 1 < unk20) made no splash / water
+     * sound until the clock passed the checkpoint's time again. */
+    if (!(W.flags & 0x20) && !(W.flags & 0x40))
+        W.frame = g_obj_stage.check_time;
     ScorePopup_Destroy();
     EnemyRoomHud_Destroy();
     ui_navi_stage_start();   /* NaviBg_Load / NaviB_Load (Player_LoadArchive, BossStage*_OnModelLoaded) */
@@ -320,8 +326,13 @@ void ui_stage_start(int zone, int act, int character) {
         else
             W.flags = 0x40;
         W.flags |= demo;
+        /* new stage entry: data_022c4590 reset runs. Not on the way back from a special stage: the
+         * DS keeps data_022c4590.unk24 there (only Stage_ResetProgress, GoalRing and Stage_ExitAfterFail
+         * clear it), so a death after the return keeps the lives, rings bonus and checkpoint time
+         * instead of reloading the lives from the save (a death that cost no life) */
+        if (!special)
+            G.fail_flags &= ~3u;
     }
-    G.fail_flags &= ~3u;       /* new stage entry: data_022c4590 reset runs */
     PauseMenu_Destroy();
     ClearDemo_Destroy();
     GameOverSeq_Destroy();
@@ -620,6 +631,13 @@ static void h_tension(void *ctx, DcPlayer *p, s32 v) {
     if (s_prev_dcp.tension_hud)
         s_prev_dcp.tension_hud(ctx, p, v);
 }
+/* Player_OnHurt in a boss act: the navigator's damage line (no hook call for the second player) */
+static void h_hurt_navi(void *ctx, DcPlayer *p) {
+    if (p->pid == 0)
+        ui_navi_player_hurt();
+    if (s_prev_dcp.hurt_navi)
+        s_prev_dcp.hurt_navi(ctx, p);
+}
 static void h_fade(void *ctx, s32 kind, s32 speed) {
     (void)ctx;
     BrightnessFade_Create((u16)kind, (u16)speed);
@@ -663,6 +681,7 @@ void ui_install_hooks(void) {
         g_dcp_hooks.fade = h_fade;
         g_dcp_hooks.fade_done = h_fade_done;
         g_dcp_hooks.restart = h_restart;
+        g_dcp_hooks.hurt_navi = h_hurt_navi;
     }
     if (g_obj_hooks.stage_exit != h_stage_exit) {
         /* The objects module never restores g_obj_hooks, and main.c wraps stage_exit

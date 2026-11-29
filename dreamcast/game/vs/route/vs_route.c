@@ -262,8 +262,9 @@ static int set_chain(int markers) {
         for (bit = 0; bit < 16 && NW < MAXW - 1; bit++)
             for (i = 0; i < h->num_objects; i++)
                 if (o[i].type == 0x6e && (o[i].flags & 0x3fff) == (1u << bit)) { wx[NW] = o[i].x; wy[NW] = o[i].y - 16; NW++; }
+    /* (bounded: up to 16 markers plus MAXW - 2 guide places would pass fields[MAXW]; Dead Line act 1 has 4 markers) */
     if (markers == 2)
-        for (s = 0; s < s_ng; s++) { wx[NW] = s_gx[s]; wy[NW] = s_gy[s]; NW++; }
+        for (s = 0; s < s_ng && NW < MAXW - 1; s++) { wx[NW] = s_gx[s]; wy[NW] = s_gy[s]; NW++; }
     wx[NW] = g_sim.goal_x; wy[NW] = g_sim.goal_y; NW++;
     for (s = 0; s < NW; s++) field_to(s);
     wrest[NW - 1] = 0;

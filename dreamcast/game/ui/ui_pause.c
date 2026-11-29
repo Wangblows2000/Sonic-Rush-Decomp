@@ -39,19 +39,8 @@ typedef struct PauseWork {
 } PauseWork;
 enum { PE_RESUME, PE_RESTART, PE_EXIT };
 
-/* the RESTART label: ink mask (1 = ink) of 8 px glyphs, set once by main.c from the name plate font */
-static u8 s_label[8 * 8 * 8];
-static int s_label_w;
-void ui_pause_set_restart_label(const unsigned char *mask, int w, int h) {
-    int r;
-    if (!mask || w <= 0 || w > 64 || h != 8) {
-        s_label_w = 0;
-        return;
-    }
-    for (r = 0; r < 8; r++)   /* the mask rows are 64 wide (menus_text_mask(.., 64, 8)) */
-        memcpy(s_label + r * w, mask + r * 64, (size_t)w);
-    s_label_w = w;
-}
+/* kept for main.c: the RESTART button is now composed from the pause sprites' own glyphs (below) */
+void ui_pause_set_restart_label(const unsigned char *mask, int w, int h) { (void)mask; (void)w; (void)h; }
 
 static PauseWork s_pause;
 static int s_extra_pause;   /* ui_extra_pause_*: 1 open over the Extra boss, 2 quit chosen */
@@ -105,10 +94,11 @@ static void pause_create(int alt, int vs) {
         G.stage_new = 0;
     /* native entries: CONTINUE, RESTART (not over the extra boss / special stage), GO BACK */
     w->ent[w->n_ent++] = PE_RESUME;
-    if (!alt && !s_extra_pause && s_label_w)
+    if (!alt && !s_extra_pause)
         w->ent[w->n_ent++] = PE_RESTART;
-    if (!G.stage_new || W.mode == 2 || vs)
-        w->ent[w->n_ent++] = PE_EXIT;
+    /* port deviation (issue #10): GO BACK is offered on new stages too (the DS hides it while
+     * StoryProgress_IsStageNew); the quit path is the same PauseMenu_QuitToMap */
+    w->ent[w->n_ent++] = PE_EXIT;
     if (w->n_ent > 1)
         w->flags |= 2;
     if (alt) {
@@ -164,21 +154,43 @@ void PauseMenu_Create(int alt) { pause_create(alt, 0); }
 /* three entries: the panel is taller by 7 px and the buttons are 13 px apart */
 static int pause_extra(const PauseWork *w) { return w->n_ent > 2 ? 0x700 : 0; }
 
-/* RESTART: a button of the pause sprites' colours (62 x 11 at the 13 px pitch) with the label in the
- * name plate font, at button y (DS screen px) */
+/* RESTART: ac_fix_pause has no sprite for it. The button is the RETOUR button (62 x 11, DS slot of the
+ * other entries) with its label box rebuilt from the pause sprites' own glyphs (R E T from RETOUR,
+ * A S from ATRAS, 5 px high, 1 px apart): '.' clear, '#' black, 'W' white, 'b' blue, 'g' grey.
+ * Dimmed (not selected) like the sprites: every colour through ui_variant_pixel(UI_VAR_DIM). */
+static const char k_restart[11][63] = {
+    ".....####################################################.....",
+    "....#WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWg#....",
+    "...#Wbbbbbbbb###################################bbbbbbbbbg#...",
+    "..#Wbbbbbbbbb##WWW##WWW##WWW#WWW##WW##WWW##WWW##bbbbbbbbbbg#..",
+    ".#Wbbbbbbbbbb##W##W#W###W#####W##W##W#W##W##W###bbbbbbbbbbbg#.",
+    "#Wbbbbbbbbbbb##WWW##WWW##WW###W##WWWW#WWW###W###bbbbbbbbbbbbg#",
+    ".#Wbbbbbbbbbb##W#W##W######W##W##W##W#W#W###W###bbbbbbbbbbbg#.",
+    "..#Wbbbbbbbbb##W##W#WWW#WWW###W##W##W#W##W##W###bbbbbbbbbbg#..",
+    "...#Wbbbbbbbb###################################bbbbbbbbbg#...",
+    "....#WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWg#....",
+    ".....####################################################....."
+};
+static u32 restart_col(char c, int dim) {
+    static const u8 rgb[4][3] = {{0, 0, 0}, {255, 255, 255}, {0, 90, 255}, {173, 173, 173}};
+    int i = c == '#' ? 0 : c == 'W' ? 1 : c == 'b' ? 2 : 3;
+    u16 p = (u16)(0x8000 | (rgb[i][0] >> 3) << 10 | (rgb[i][1] >> 3) << 5 | (rgb[i][2] >> 3));
+    if (dim)
+        p = ui_variant_pixel(p, UI_VAR_DIM);
+    return 0xff000000u | (u32)(((p >> 10 & 31) << 3 | (p >> 12 & 7)) << 16) | (u32)(((p >> 5 & 31) << 3 | (p >> 7 & 7)) << 8) |
+           (u32)((p & 31) << 3 | (p >> 2 & 7));
+}
 static void draw_restart(int y, int selected) {
-    int r, c, x0 = 101 + (62 - s_label_w) / 2;
-    u32 bg = selected ? 0xff005aff : 0xff002d80, fg = selected ? 0xffffffff : 0xff8090c0;
-    ui_emit_flat(UI_SP_SCREEN, 101, (float)y, 62, 11, selected ? 0xffffffff : 0xff8090c0);
-    ui_emit_flat(UI_SP_SCREEN, 102, (float)y + 1, 60, 9, bg);
-    for (r = 0; r < 8; r++)
-        for (c = 0; c < s_label_w; c++) {
+    int r, c;
+    for (r = 0; r < 11; r++)
+        for (c = 0; c < 62; c++) {
+            char ch = k_restart[r][c];
             int e = c;
-            if (!s_label[r * s_label_w + c])
+            if (ch == '.')
                 continue;
-            while (e + 1 < s_label_w && s_label[r * s_label_w + e + 1])
+            while (e + 1 < 62 && k_restart[r][e + 1] == ch)
                 e++;
-            ui_emit_flat(UI_SP_SCREEN, (float)(x0 + c), (float)(y + 2 + r), (float)(e - c + 1), 1, fg);
+            ui_emit_flat(UI_SP_SCREEN, (float)(101 + c), (float)(y + r), (float)(e - c + 1), 1, restart_col(ch, !selected));
             c = e;
         }
 }

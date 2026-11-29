@@ -625,6 +625,8 @@ void dcp_add_trick_score(DcPlayer *w, u32 b) {
 /* ------------------------------------------------ Player_ResetGimmickState */
 void dcp_reset_gimmick_state(DcPlayer *w) {
     w->gimmick = NULL;
+    if (g_dcp_hooks.gimmick_reset)
+        g_dcp_hooks.gimmick_reset(g_dcp_hooks.ctx, w); /* unk3EC..unk3FC = 0 */
     w->trick_cnt = 0;
     w->air_lock = 0;
     if (w->layer_ovr & 0x80) {

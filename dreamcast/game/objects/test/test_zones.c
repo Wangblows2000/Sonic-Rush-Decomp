@@ -1849,6 +1849,27 @@ static void test_swing(void) {
     }
     result("swing 0x96", ok && k > 0, 0, "#%d caught running from (%+d,%+d); swung %d frames, released vel %d,%d", h.i, h.dx, h.dy,
            k, P.vel_x, P.vel_y);
+    /* Player_ResetGimmickState clears unk3F0..unk3FC: a Cannon's leftover angle (unk3F8) must not
+     * become the next Swing's retract radius (Dead Line act 1: thrown thousands of px into the map) */
+    ok = trig_search(0x96, "swing", NULL, 6, 64, 8, 20, M_RUN, &h);
+    if (ok) {
+        ObjPlayerCtx *c = obj_player_ctx(&P);
+        Obj *o = (Obj *)P.gimmick;
+        int far = 0, n;
+        if (c != NULL && o != NULL && P.state == Player_State_Swing) {
+            /* replay the catch with a stale unk3F8 */
+            P.state = NULL;
+            c->g3F8 = 0x7f0000;
+            Player_Action_Swing(&P, o, 0, 0x34);
+            CHECK(c->g3F8 == 0, "swing 0x96: gimmick reset clears unk3F8 (got %#x)", (unsigned)c->g3F8);
+            for (n = 0; n < 120 && P.state == Player_State_Swing && P.gimmick == o; n++) {
+                frame(0);
+                if (abs((P.x - o->h.x) >> 8) > 0x60 || abs((P.y - o->h.y) >> 8) > 0x60)
+                    far = 1;
+            }
+            CHECK(!far, "swing 0x96: player stays within the swing radius after a stale unk3F8");
+        }
+    }
 }
 static void test_duct(void) {
     const rlvl_object_t *o;

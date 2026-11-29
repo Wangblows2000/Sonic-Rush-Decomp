@@ -245,6 +245,7 @@ void vs_begin(DcPlayer *p0, DcPlayer *p1) {
     g_obj_hooks.fade = h_obj_fade;
     g_obj_hooks.shake = h_obj_shake;
     g_obj_hooks.checkpoint_popup = NULL;
+    g_obj_stage.vs_idx[0] = g_obj_stage.vs_idx[1] = g_obj_stage.vs_new = 0;
     V.on = 1;
 }
 
@@ -392,12 +393,12 @@ void vs_after_players(void) {
             on_push_rival(me, o);
     }
     /* Marker_OnHit: the checkpoint belongs to the player who passed it */
-    if (g_obj_stage.check_player != NULL) {
-        int k = idx_of(g_obj_stage.check_player);
-        V.check_x[k] = W.check_x;
-        V.check_y[k] = W.check_y;
-        g_obj_stage.check_player = NULL;
-    }
+    for (i = 0; i < 2; i++)
+        if (g_obj_stage.vs_new & (1 << i)) {
+            V.check_x[i] = g_obj_stage.vs_x[i];
+            V.check_y[i] = g_obj_stage.vs_y[i];
+        }
+    g_obj_stage.vs_new = 0;
     /* Player_CheckTimeOver (VS): at 0x8c9f nobody is at the goal -> fade, ReachGoal, unk40 = 3 */
     if (W.frame >= 0x8c9f) {
         for (i = 0; i < 2; i++) {

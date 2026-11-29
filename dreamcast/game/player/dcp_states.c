@@ -1149,6 +1149,8 @@ void dcp_on_hurt(DcPlayer *w, u32 hit_flags) {
     v = (w->move_flags & 0x8000) ? w->vel_x : w->gnd_vel;
     if (hit_flags & 0x40)
         sfx(w, DCP_CH_VOICE, 0x43);
+    if ((W.zone >= 9 || W.act >= 2) && H.hurt_navi)
+        H.hurt_navi(H.ctx, w);
     if (!(w->pf & 0x10000000)) {
         dcp_add_tension(w, -0x4b0);
         if (H.tension_hud)

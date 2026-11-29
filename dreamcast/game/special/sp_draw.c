@@ -932,7 +932,7 @@ static void draw_controller_overlay(void) {
         pad_card(r, lines, 7, 810.0f);
         return;
     }
-    if (g->taskC == 1 && h && h->unkBD4 < 0 && h->unkAE0 >= 0x17c && h->unkAE0 < 0x258) {
+    if (g->taskC == 1 && h && sp_hint_pending() && h->unkBD4 < 0 && h->unkAE0 >= 0x17c && h->unkAE0 < 0x258) {
         float w = pad_line_w(r, PADL_MOVE) * 2.0f + 24, y = 0x6e * 2.5f - 20;
         pad_panel(320 - w / 2, y - 6, 320 + w / 2, y + 46, 790.0f);
         pad_line(r, PADL_MOVE, 320, y, 2.0f, 791.0f);

@@ -309,6 +309,37 @@ static void test_score_popup(void) {
     CHECK(!ScorePopup_IsActive() && f > 40 && f < 120, "popup lifetime %d", f);
 }
 
+/* Player_Create: a respawn continues at the checkpoint's time (Player_UpdateUnderwater's splash test) */
+static void test_respawn_timer(void) {
+    int f;
+    g_obj_stage.check_time = 777;
+    ui_stage_restart();
+    for (f = 0; f < 3; f++)
+        frame(0, 0);
+    CHECK(W.frame >= 777 && W.frame < 790, "respawn timer continues at the checkpoint time (%u)", (unsigned)W.frame);
+    g_obj_stage.check_time = 0;
+}
+
+/* back from a special stage (gGameState.unk18 & 0x40): data_022c4590.unk24 stays set, so a death
+ * before any checkpoint does not reload the lives from the save (Player_Create / Init_0234d62c) */
+static void test_special_return_lives(void) {
+    u8 save_mode = W.mode;
+    W.mode = 0;
+    G.save_lives[0] = 3;
+    ui_stage_start(6, 0, 0);
+    ui_stage_restart();       /* the stage's first Player_Create: lives from the save, unk24 |= 3 */
+    frame(0, 0);
+    W.lives = 3;
+    W.flags |= 0x40;          /* main.c spawn_player: StageEntry_StartFromSpecialStage */
+    ui_stage_start(6, 0, 0);  /* builds the stage UI at once (the player is bound) */
+    frame(0, 0);
+    W.lives = 2;              /* a death: Player_Respawn took the life */
+    ui_stage_restart();
+    frame(0, 0);
+    CHECK(W.lives == 2, "special-stage return: the death keeps the lost life (lives %d, want 2)", W.lives);
+    W.mode = save_mode;
+}
+
 static void test_pause(void) {
     int f;
     u32 t;
@@ -328,7 +359,8 @@ static void test_pause(void) {
     frame(0, 0);
     frame(IN_START, 0);
     frame(IN_DOWN, 0);
-    frame(IN_JUMP, 0); /* GO BACK */
+    frame(IN_DOWN, 0);
+    frame(IN_JUMP, 0); /* GO BACK (CONTINUE / RESTART / GO BACK) */
     for (f = 0; f < 40 && ui_state() != UI_EXIT; f++)
         frame(0, 0);
     printf("pause quit: exit after %d frames (fade 0x100/frame)\n", f);
@@ -849,6 +881,7 @@ static void test_hook_chain(void) {
         for (f = 0; f < 30; f++)
             frame(0, 0);
         frame(IN_DOWN, 0);
+        frame(IN_DOWN, 0);
         frame(IN_JUMP, 0);
         for (f = 0; f < 300 && ui_state() != UI_EXIT; f++)
             frame(0, 0);
@@ -901,10 +934,10 @@ static void test_extra_pause(void) {
     r = extra_pause_run(0, IN_DOWN, 300);
     CHECK(r == 2, "extra pause: GO BACK quits after the fade (%d)", r);
     CHECK(ui_state() == st0, "extra pause quit does not end a stage");
-    g_ui_hooks.stage_new = t_stage_new;   /* first attempt: no entries; DOWN + A cannot reach GO BACK */
+    g_ui_hooks.stage_new = t_stage_new;   /* first attempt: the port still offers GO BACK (the DS hid it) */
     ui_extra_pause_open();
     r = extra_pause_run(0, IN_DOWN, 300);
-    CHECK(r == 1, "extra pause, first attempt: no GO BACK, A continues (%d)", r);
+    CHECK(r == 2, "extra pause, first attempt: GO BACK offered too (%d)", r);
     g_ui_hooks.stage_new = keep;
 }
 
@@ -1021,6 +1054,9 @@ int main(int argc, char **argv) {
     test_demo_stage();
     test_hook_chain();
     test_extra_pause();
+    ui_stage_start(0, 0, 0);
+    test_respawn_timer();
+    test_special_return_lives();
     ui_stage_end();   /* stage teardown: only ui_init's resources stay (VRAM baseline) */
     CHECK(!g_ui_res[UI_RES_TCBG].blob && !g_ui_res[UI_RES_CLDMBG].blob && !g_ui_res[UI_RES_NAVI].blob &&
               g_ui_res[UI_RES_MOJI].blob && g_ui_res[UI_RES_NAVIB].blob,

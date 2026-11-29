@@ -36,7 +36,7 @@ takes about 1 s. The Flycast build used has states but no rewind and no Lua.
 - A state holds all of RAM, code included: it is valid only for the disc
   build that saved it.
 
-## Latest results (2026-11-23)
+## Latest results (2026-11-29)
 
 | Area | Result |
 | --- | --- |
@@ -59,6 +59,18 @@ takes about 1 s. The Flycast build used has states but no rewind and no Lua.
 | Time attack, game over, continue | reached and completed in Flycast |
 | Frame rate | every act 59.86–60 fps; bosses 598 frames in 598 vblanks; special stage 59.93 fps; no 3-vblank goal frame after the act-clear prefetch |
 | Memory | VRAM and sound RAM flat over a 95-minute session; heap at stage starts unchanged from loop 2 to loop 3 of the story |
+| Dead Line swings (2026-11-29) | the port's Player_ResetGimmickState left the gimmick work the objects module keeps (unk3EC..unk3FC) set, so the Cannon's angle stayed in unk3F8 and the next Swing (0x96) read it as its retract radius: the player was thrown hundreds to thousands of px (into the walls past the final special wheel in act 1). Now cleared as on the DS (`DcpHooks.gimmick_reset`). Host: the act 1 path wheel → cannon → swings no longer jumps (before: 14146,1074 → 14975,1158 and 17400,755 → 33692,-846); objects test checks a stale unk3F8. Flycast: special stage 6 cleared and back at 13408,1030, the cannon ride; the swing catch itself was not reached in Flycast |
+| Lives after a special stage (2026-11-29) | the stage entry cleared data_022c4590.unk24 also on the way back, so the first death after a special stage reloaded the lives from the save (a death that cost nothing). Flycast z71: deaths after the return went 3 → 2 → 1 → 0 → game over; ui test |
+| Checkpoint timer (2026-11-29) | a respawn continues at the checkpoint's time (Player_Create: unk20 = unk18); the water splash test uses that clock, so splashes and their sound came back after a death too |
+| Lives display | two digits up to 99 (the DS shows only the units) |
+| Blaze special stages | no special ring for Blaze (GmkSpecial_Create returns NULL for gGameState.unk0 == 1) |
+| Zone objects | z42/z52/z62/z72 use their act-1 archive, z81 z11's, z91/z92 z41/z51's: the right platform and door art |
+| Bosses (2026-11-29) | Zone 5 hammer and neck palettes (bs5_*); rings in circular arenas face the camera (Sprite3D 0x14); the Sol Emerald cutscene shake ends after its frames; boss 1 crush restart already worked |
+| Sidekick voices | damage lines in boss acts (Player_OnHurt navigator call); Cream / Tails voices 10-16 in the sys bank (map "don't be long" and welcome back) |
+| Interrupted sounds | the Saucer (0x6c) and the Rocket (99) play on their own handles and stop as on the DS (code and host test; not heard in Flycast) |
+| Hub music | quitting a stage restarts the zone map music |
+| Title, pause, special hint, save notice | title card characters in silhouette until the stage lights fade in; GO BACK on new stages; RESTART drawn from the pause sprites; the special-stage steering hint only until the player steers once per session; a save needing 17 blocks is not started on a fuller VMU, with a notice on the title screen |
+| Battle Play (2026-11-29) | each player's checkpoint is kept (the marker hit came before the players' frames swapped W.check); the boost bar fills (each viewport's HUD state is saved after drawing); the select dial keeps its white base |
 | Kit | clean unpack + `make_disc.sh` with the owner's ROM: disc built in 2 min 46 s, boots to a playable first act |
 
 Open items and accepted differences: KNOWN-ISSUES.md.

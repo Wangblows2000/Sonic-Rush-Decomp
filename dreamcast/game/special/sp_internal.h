@@ -532,6 +532,7 @@ typedef struct SpPad {
     int begin;               /* intro "PRESS START TO BEGIN": START or A pressed */
 } SpPad;
 extern SpPad g_sp_pad;
+int sp_hint_pending(void);   /* the steering hint card is still due */
 extern u16 gPad[3];          /* gPad[0] held / gPad[2] pressed (DS bits: START pause, A / B pause menu) */
 enum { SP_QTE_COUNT = 10 };  /* 1 A, 2 B, 3 X, 4 Y, 5 L, 6 R, 7 Up, 8 Right, 9 Down, 10 Left */
 extern const char *const sp_qte_names[SP_QTE_COUNT];

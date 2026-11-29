@@ -53,6 +53,13 @@ void save_set_icon(const uint16_t pal[16], const uint8_t data[512]) {
     (void)data;
 }
 void save_vmu_install(void) {}
+int save_space_info(int *needed, int *free_blocks) {
+    if (needed)
+        *needed = 17;
+    if (free_blocks)
+        *free_blocks = 0;
+    return 0;
+}
 #endif
 
 /* image -> device. Called where the DS has finished a CARD write sequence. */

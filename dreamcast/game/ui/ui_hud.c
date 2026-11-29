@@ -58,7 +58,7 @@ typedef struct HudWork {
     struct {     /* 0x924 lives */
         s16 x, y;
         u16 unk928;    /* 0x928 Hud_SetLifeCount */
-        UiSpr spr[3];  /* 0x92C icon (0x1f/0x20), 0x9A8 'x' (0x19), 0xA24 digit */
+        UiSpr spr[4];  /* 0x92C icon (0x1f/0x20), 0x9A8 'x' (0x19), 0xA24 digit; native [3]: tens digit */
         u32 unk17C;    /* 0xAA0 digits */
         u32 unk180;    /* 0xAA4 */
     } lives;
@@ -107,6 +107,7 @@ void Hud_Create(void) {
     InitSpr(&work->lives.spr[0], G.character == 0 ? 0x1f : 0x20);
     InitSpr(&work->lives.spr[1], 0x19);
     InitSpr(&work->lives.spr[2], 0);
+    InitSpr(&work->lives.spr[3], 0);
     for (i = 0; i < 6; i++)
         InitSpr(&work->score_spr[i], 0);
     work->active = 1;
@@ -419,6 +420,18 @@ static void Hud_DrawLives(HudWork *w) {
         UiSpr_SetAnimation(&w->lives.spr[2], (u16)cur);
         UiSpr_ProcessAnimation(&w->lives.spr[2]);
     }
+    /* native: the DS shows one digit (Hud_ToDecimalDigits(.., 10) caps it at 9); the count shown
+     * here is the real one, up to 99, with a tens digit before the units */
+    if (w->lives.unk17C & 0xf0) {
+        cur = (w->lives.unk17C >> 4) & 0xf;
+        if (cur != ((w->lives.unk180 >> 4) & 0xf) || !(w->lives.unk180 & 0xf0)) {
+            UiSpr_SetAnimation(&w->lives.spr[3], (u16)cur);
+            UiSpr_ProcessAnimation(&w->lives.spr[3]);
+        }
+        PutSpr(&w->lives.spr[3], (s16)(x + 0x22), (s16)(y + 0x12), UI_SP_HUD_BL);
+        PutSpr(&w->lives.spr[2], (s16)(x + 0x2a), (s16)(y + 0x12), UI_SP_HUD_BL);
+        return;
+    }
     PutSpr(&w->lives.spr[2], (s16)(x + 0x22), (s16)(y + 0x12), UI_SP_HUD_BL);
 }
 
@@ -560,7 +573,7 @@ void Hud_Main(void) {
     if ((t1->flags & 4) == 0)
         Hud_DrawTensionGauge(t1);
     t1->lives.unk180 = t1->lives.unk17C;
-    Hud_ToDecimalDigits(&t1->lives.unk17C, t1->lives.unk928, 0xa);
+    Hud_ToDecimalDigits(&t1->lives.unk17C, t1->lives.unk928, 100);   /* DS: 0xa (one digit, capped at 9) */
     if ((t1->flags & 8) == 0)
         Hud_DrawLives(t1);
     if ((t1->flags & 0x40000000u) == 0) /* native flag: hide the score counter */

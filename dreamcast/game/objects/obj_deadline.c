@@ -218,7 +218,7 @@ static void Rocket_Explode(Obj *p0) {
     Obj *t0;
     if (p0->h.disp_flags & 0x20)
         return;
-    /* NNS_SndPlayerStopSeq: dropped */
+    obj_sfx_own_stop(p0, 0);   /* NNS_SndPlayerStopSeq(p0->unk1DC, 0): the launch sound ends */
     obj_sfx(0x64);
     EffZakoBomb_Create(&p0->h, 0, 0);
     eff_zako_debris(p0, 0, -24, 0, -0x200, 4);
@@ -243,7 +243,7 @@ static void Rocket_Action_Launch(Obj *w, DcPlayer *a) {
     if (w->h.disp_flags & 1)
         w->h.gnd_vel = 0x800;
     w->target = a;
-    obj_sfx(99);
+    obj_sfx_own(w, 99, -1);   /* Sound_PlaySeqArcEx(w->unk1DC, 0, 99) */
 }
 static void Rocket_State_Fly(Obj *w) {
     DcPlayer *t = (DcPlayer *)w->target;
@@ -254,8 +254,9 @@ static void Rocket_State_Fly(Obj *w) {
             w->h.angle = t->angle;
         else
             w->target = NULL;
+    } else if (g_obj.n_players > 0 && g_obj.players[0].p) {   /* Sound_SetPositional(w->unk1DC, w, gPlayers[0]) */
+        obj_sfx_own_pos(w, w->h.x, w->h.y, g_obj.players[0].p->x, g_obj.players[0].p->y, 1);
     }
-    /* (else Sound_SetPositional: dropped) */
     if (!(W.frame & 3)) {
         x = (s16)(0x33 - (RAND() & 6));
         y = (s16)(3 - (RAND() & 6));

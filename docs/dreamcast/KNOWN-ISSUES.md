@@ -1,4 +1,4 @@
-# Dreamcast port — known issues (2026-11-23)
+# Dreamcast port — known issues (2026-11-29)
 
 All results are from the Flycast emulator. Nothing has been verified on real
 Dreamcast hardware.
@@ -45,3 +45,13 @@ Test method and latest results: REGRESSION.md. Building: BUILD.md.
   until time over (same as the DS code).
 - Test-only discs (debug start files) continue to Sonic's next stage after
   any boss clear; normal play is not affected.
+- Open from the 2026-11-29 issue list. No change was made, and the issue screenshots could not be
+  downloaded:
+  - 2D/3D layer changes at the character select, Huge Crisis and Mirage Road.
+  - Blaze's Sol Emerald colours repeating (not reproduced in the scene checked).
+  - The minimap marker over the pause menu (not reproduced).
+  - The Altitude Limit camera framing.
+  - VMU icons, button remap and boot sprites.
+- The save-space notice shows on the title screen after the boot-time save is made; it does not ask
+  first.
+- Boss hurt-blink and flash palettes are kept as state only (no palette swap).

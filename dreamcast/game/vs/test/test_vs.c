@@ -121,8 +121,11 @@ int main(int argc, char **argv) {
         vs_after_players();
         CHECK(B.vs_timer == 0xc && B.hitstop == 0x44 && (B.gnd_vel >= 0x480 || B.vel_x >= 0x480), "knock-back: timer %d hitstop %x vel %d/%d", B.vs_timer, B.hitstop, B.gnd_vel, B.vel_x);
         /* checkpoint per player */
+        /* the marker is hit before the players' frames (their W.check swap overwrites W.check_x) */
+        g_obj_stage.vs_x[1] = 1234; g_obj_stage.vs_y[1] = 567; g_obj_stage.vs_new = 2;
         g_dcp_world.check_x = 1234; g_dcp_world.check_y = 567;
-        g_obj_stage.check_player = &B;
+        vs_player_begin(0); vs_player_end(0);
+        vs_player_begin(1); vs_player_end(1);
         vs_after_players();
         vs_player_begin(0);
         CHECK(g_dcp_world.check_x != 1234, "player 1's checkpoint unchanged (%ld)", (long)g_dcp_world.check_x);

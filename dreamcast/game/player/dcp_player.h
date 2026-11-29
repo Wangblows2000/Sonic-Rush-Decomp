@@ -289,6 +289,13 @@ typedef struct DcpHooks {
      * local player + EffVsTensionMax_Create) and Player_DrainTension (TensionSound_Create(0x32, 0x80) +
      * EffVsTensionDrain_Create) */
     void (*vs_tension)(void *ctx, DcPlayer *p, s32 max);
+    /* Player_OnHurt, boss / extra acts (gGameState.unk1C >= 9 || unk1D >= 2): NaviMsg_SetFaceAnim(0xc) +
+     * NaviMsg_ShowMessage(0x11, 0x96), the sidekick's damage line */
+    void (*hurt_navi)(void *ctx, DcPlayer *p);
+    /* Player_ResetGimmickState: unk3EC..unk3FC = 0, the gimmick work the objects module keeps
+     * (ObjPlayerCtx.g3EC..g3FC); stale values there (Cannon's angle in unk3F8) threw the player far
+     * away in the next Swing (Player_SwingAroundPivotRetract reads unk3F8 as a radius) */
+    void (*gimmick_reset)(void *ctx, DcPlayer *p);
 } DcpHooks;
 
 extern DcpHooks g_dcp_hooks;

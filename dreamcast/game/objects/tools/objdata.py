@@ -227,10 +227,19 @@ def stage_name(idx):
     return "z%d%d" % (idx // 3 + 1, idx % 3 + 1)
 
 
+# gStageZoneFileListTable (arm9 0x020745a8): the zone act archive each stage loads
+# (gZoneActArchive).  Acts 2 of zones 4..7 reuse the act 1 archive, z81 uses z11's, z91 / z92 z41's / z51's.
+ACT_ARCHIVE = {"z42": "z41", "z52": "z51", "z62": "z61", "z72": "z71", "z81": "z11", "z91": "z41", "z92": "z51"}
+
+
+def act_archive(stage):
+    return ACT_ARCHIVE.get(stage, stage)
+
+
 def resolve(manifest, stage, slot):
     _, arc, name, loose = slot
     if arc == "zone":
-        arc_file = "narc/%s_act_lz7.narc" % stage
+        arc_file = "narc/%s_act_lz7.narc" % act_archive(stage)
     elif arc == "act_com":
         arc_file = "narc/act_com_lz7.narc"
     else:
@@ -354,7 +363,7 @@ def main():
         st = stage_name(s_)
         files = {}
         if st:
-            narc_path = os.path.join(a.extract, "files/narc/%s_act_lz7.narc" % st)
+            narc_path = os.path.join(a.extract, "files/narc/%s_act_lz7.narc" % act_archive(st))
             if os.path.exists(narc_path):
                 for name, data in nds_archive.open_narc(narc_path).files:
                     if name.startswith("dat/gmk/") and name[8:] in DF_FILES:

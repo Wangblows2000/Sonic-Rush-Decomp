@@ -455,10 +455,49 @@ static void title_draw(MnSpr *s, u32 *a, u32 anim, BOOL loop) {
     AnimatorSprite_Draw(s);
 }
 
+/* native VMU space notice (save_space_info): the save file takes 17 blocks; shown over the title screen
+ * when this boot had to create it (how much room the card has) or could not (nothing was written). */
+static void title_save_notice(s32 timer) {
+    static u8 m[4][256 * 8];
+    static int n[4], built, nl, state, freeb;
+    int i, x, y, need;
+    char line[4][33];
+    if (!built) {
+        built = 1;
+        state = save_space_info(&need, &freeb);
+        if (state == 0)
+            return;
+        snprintf(line[0], sizeof line[0], state == 1 ? "SAVE DATA USES %d BLOCKS" : "SAVE DATA NEEDS %d BLOCKS", need);
+        snprintf(line[1], sizeof line[1], state == 1 ? "VMU HAS %d FREE" : "VMU HAS ONLY %d FREE", freeb);
+        snprintf(line[2], sizeof line[2], state == 1 ? "ENOUGH SPACE" : "NOT ENOUGH SPACE");
+        snprintf(line[3], sizeof line[3], state == 1 ? "" : "PLAYING WITHOUT SAVING");
+        nl = state == 1 ? 3 : 4;
+        for (i = 0; i < nl; i++)
+            n[i] = menus_text_mask(line[i], m[i], 256, 8);
+    }
+    if (state == 0 || timer < 0x44 || timer > 0x44 + 600)
+        return;
+    for (i = 0; i < nl; i++)
+        for (y = 0; y < 8; y++)
+            for (x = 0; x < n[i]; x++) {
+                int e = x;
+                if (!m[i][y * 256 + x])
+                    continue;
+                while (e + 1 < n[i] && m[i][y * 256 + e + 1])
+                    e++;
+                mn_emit_flat(0, 0, (float)(128 - n[i] / 2 + x), (float)(5 + i * 11 + y), (float)(e - x + 1), 1,
+                             state == 2 && i != 1 ? 0xffff6060u : 0xffffffffu);
+                x = e;
+            }
+    /* OAM order: the first emitted is in front, so the backing goes last */
+    mn_emit_flat(0, 0, 8, 1, 240, 8 + nl * 11, 0xc0000000u);
+}
+
 static void TitleScreen_State_WaitForStart(void) {
     TitleScreenWork *w = TASK_WORK(TitleScreenWork);
     s32 v;
     BOOL done;
+    title_save_notice(w->timer);
     if (w->timer >= 0x44) {
         if ((w->timer - 0x44) % 0x3c < 0x28)
             title_draw(&w->sprB, &w->animB, 0, FALSE);

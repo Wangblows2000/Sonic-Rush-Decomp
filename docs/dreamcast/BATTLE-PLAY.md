@@ -27,7 +27,7 @@ direct calls in `dreamcast/game/vs/vs.c`.
 | `Player_Action_ReachGoal`, `StageClear_HandleGoalReached` (unk40) | `vs.c reach_goal / h_goal` | translated |
 | `Player_CheckTimeOver` / `Player_Last` VS branches (0x8c9f, draw) | `vs.c vs_after_players` | translated |
 | `Player_Respawn` VS (no lives, no StageRestart, own checkpoint) | `dcp_respawn` (already ported) + per-player checkpoint in `vs.c` | reused / adapted |
-| `Marker_OnHit` (one marker per console) | `obj_gimmicks.c marker_on_hit`: VS keeps it live until both players took it | adapted |
+| `Marker_OnHit` (one marker per console) | `obj_gimmicks.c marker_on_hit`: VS keeps it live until both players took it | adapted: the marker hit runs before the players' frames swap their own `W.check`, so the point travels in `g_obj_stage.vs_x/vs_y[player]` (and a per-player marker index) and `vs_after_players` stores it.
 | `RingManager` VS (`nplayers = 2`, both collect) | `objects/obj_ring.c` (already ported) | reused |
 | `EffVs*`, `FixVsPushIcon` | `objects/obj_vs.c` (`ac_eff_vs.bac`, `ac_fix_vs.bac`) | translated |
 | `GoalRing_State_Idle` VS -> `ResultsScreen_Create` | `obj_gimmicks.c` (already ported) -> `vs.c h_stage_exit` | reused |

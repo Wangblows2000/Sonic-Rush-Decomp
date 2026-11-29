@@ -870,7 +870,10 @@ Obj *goalring_create(ObjParam *p, s32 b, s32 c) {
 
 /* ============================================================ Marker */
 static void marker_state_main(Obj *w) {
-    if (w->spr.anim == 0 && (w->prm->flags & 0xff) <= g_obj_stage.check_idx) {
+    u8 idx = g_obj_stage.check_idx;
+    if ((W.flags & 0x20) && g_obj.n_players > 1)   /* Battle Play: gone once neither player can still take it */
+        idx = g_obj_stage.vs_idx[0] < g_obj_stage.vs_idx[1] ? g_obj_stage.vs_idx[0] : g_obj_stage.vs_idx[1];
+    if (w->spr.anim == 0 && (w->prm->flags & 0xff) <= idx) {
         obj_set_anim(w, 2);
         w->h.disp_flags |= 4;
         w->h.obj_flags |= 2;
@@ -931,6 +934,7 @@ static void marker_on_hit(ObjBox *a, ObjBox *b) {
     Obj *o = (Obj *)a->owner;
     DcPlayer *p = obj_box_player(b);
     s8 h;
+    int vs_slot = 0;
     if (p != NULL && (W.flags & 0x20)) {
         /* Battle Play: every console had its own markers; here one marker serves both players */
         int slot = g_obj.n_players > 1 && g_obj.players[1].p == p ? 2 : 1;
@@ -943,7 +947,7 @@ static void marker_on_hit(ObjBox *a, ObjBox *b) {
         o->vs_touched |= (u8)slot;
         if (o->vs_touched == 3)
             o->has_vs_alt = 0;
-        g_obj_stage.check_player = p;
+        vs_slot = slot;
     }
     if (p != NULL) {
         h = (s8)(p->box_b + 1);
@@ -957,6 +961,13 @@ static void marker_on_hit(ObjBox *a, ObjBox *b) {
         g_obj_stage.check_time = W.frame;
         W.check_x = g_obj_stage.check_x;
         W.check_y = g_obj_stage.check_y;
+        if (vs_slot) {
+            int k = vs_slot >> 1;
+            g_obj_stage.vs_idx[k] = g_obj_stage.check_idx;
+            g_obj_stage.vs_x[k] = g_obj_stage.check_x;
+            g_obj_stage.vs_y[k] = g_obj_stage.check_y;
+            g_obj_stage.vs_new |= (u8)vs_slot;
+        }
         dcp_add_tension(p, 800);
         speed_bonus(p);
         g_obj_stage.bonus_count++;

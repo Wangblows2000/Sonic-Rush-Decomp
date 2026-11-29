@@ -224,13 +224,13 @@ static void Saucer_Action_Ridden(Obj *p0) {
     p0->h.gnd_vel = 0;
     p0->w8 = 0x100;
     p0->h.hitstop = 0x60;
-    obj_sfx(0x6c);
+    obj_sfx_own(p0, 0x6c, -1);   /* Sound_PlaySeqArcEx(w->unk1DC, 0, 0x6c) */
 }
 static void Saucer_State_Idle(Obj *w) {
     DcPlayer *r;
     s16 acc = -8, max = 0x1c0;
     if (w->h.move_flags & 0xf) {
-        /* NNS_SndPlayerStopSeq: dropped */
+        obj_sfx_own_stop(w, 0);   /* NNS_SndPlayerStopSeq(w->unk1DC, 0) */
         Saucer_Explode(w);
         return;
     }
@@ -252,7 +252,9 @@ static void Saucer_State_Idle(Obj *w) {
     if (w->h.move_flags & 0x2000)
         return;
     if (!(W.frame & 7))
-        obj_sfx(0x6c); /* (positional sound: dropped) */
+        obj_sfx_own(w, 0x6c, -1);
+    if (g_obj.n_players > 0 && g_obj.players[0].p)   /* Sound_SetPositional(w->unk1DC, w, gPlayers) */
+        obj_sfx_own_pos(w, w->h.x, w->h.y, g_obj.players[0].p->x, g_obj.players[0].p->y, 1);
 }
 static void Saucer_State_Ridden(Obj *w) {
     s16 acc = 8, max = 0x1c0;
@@ -263,6 +265,7 @@ static void Saucer_State_Ridden(Obj *w) {
         max = (s16)(max << 1);
     }
     if (w->h.move_flags & 0xf) {
+        obj_sfx_own_stop(w, 0);   /* NNS_SndPlayerStopSeq(w->unk1DC, 0) */
         Saucer_Explode(w);
         return;
     }
@@ -275,7 +278,7 @@ static void Saucer_State_Ridden(Obj *w) {
         else
             w->wC = dcp_spd_down(w->wC, 0x300);
         if (!(W.frame & 7))
-            obj_sfx(0x6c);
+            obj_sfx_own(w, 0x6c, -1);
         if (p->gimmick != (void *)w) {
             w->target = NULL;
             w->h.vel_y = 0x200;
@@ -293,8 +296,13 @@ static void Saucer_State_Ridden(Obj *w) {
         w->h.vel_y = 0;
     w->h.angle = (u8)(w->wC >> 8);
 }
+/* Saucer_Destructor: NNS_SndPlayerStopSeq(w->unk1DC, 0), then MapObject_Destructor */
+static void Saucer_Destructor(Obj *p) {
+    obj_sfx_own_stop(p, 0);
+    obj_mapobject_dtor(p);
+}
 Obj *Saucer_Create(ObjParam *a, s32 b, s32 c) {
-    Obj *w = z_mapobj(a, b, c, OBJ_BAC_SAUCER, 0xf6, obj_mapobject_dtor); /* Saucer_Destructor */
+    Obj *w = z_mapobj(a, b, c, OBJ_BAC_SAUCER, 0xf6, Saucer_Destructor);
     if (w == NULL)
         return NULL;
     w->spr.order = 0x14;

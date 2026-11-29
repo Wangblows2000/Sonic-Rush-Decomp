@@ -120,6 +120,7 @@ int ui_titlecard_started(void);
 /* StageTitleCardPlayer_Draw: 1 while the title card's close-up of the player model replaces
  * the normal player draw; speed = per-slot animation speed (fx32), eye/at = LookAt (fx32 DS
  * units, y up), x/y = model translation (20.12), zoom = off-axis frustum phase */
+float ui_titlecard_light_scale(void);
 int ui_titlecard_player_draw(s32 *speed, s32 eye[3], s32 at[3], s32 *x, s32 *y, int *zoom);
 /* depth band for that close-up (PVR 1/w): above the title card BG quads (z 100 + 0.01 per quad),
  * below the title card sprites, which ui_draw_tr moves up by UI_TC_GAP while the close-up shows */

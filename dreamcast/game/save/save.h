@@ -151,6 +151,10 @@ typedef struct {
     int (*write)(const uint8_t *img, int size);  /* 0 = ok */
 } SaveBackend;
 extern SaveBackend g_save_backend;
+/* VMU space notice (the save file is 17 blocks): 0 = the file already existed, 1 = it was missing and the
+ * card has room (created), 2 = missing and the card is too full (nothing written, no saving). The VMU's
+ * free blocks go to *free_blocks. Host builds: always 0. */
+int save_space_info(int *needed, int *free_blocks);
 /* KOS: installs the VMU backend (save_vmu.c). Call before save_load(). */
 void save_vmu_install(void);
 extern uint8_t g_save_image[SAVE_IMAGE_SIZE];   /* the DS backup image */
