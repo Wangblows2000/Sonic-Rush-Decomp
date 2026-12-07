@@ -53,6 +53,8 @@ int menus_init(void) {
     if (g_mn_data.ok) {
         save_set_signature(g_mn_data.save_sig);
         save_set_icon(g_mn_data.vmu_pal, g_mn_data.vmu_icon);
+        if (g_mn_data.has_lcd)
+            save_set_lcd(g_mn_data.vmu_lcd);
     }
     /* Game_StartupSaveDataOnBoot */
     save_load();
@@ -90,6 +92,7 @@ int menus_init(void) {
     Pad_Reset(&gPad2, NULL, NULL);
     BRIGHT_MAIN = BRIGHT_SUB = -16;
     mn_display_reset();
+    save_lcd_show(SAVE_LCD_SEGA);
     SegaLogo_Start();
     return ok ? 0 : -1;
 }
@@ -182,6 +185,15 @@ static void ClearDemo_GoToNextScene(void) {
             return;
         }
     }
+}
+
+/* test builds (SRDC_STORYCLEAR): a debug start has no front end; give the stage exit the story state that
+ * the menus' stage request sets */
+void menus_debug_story_stage(int character, int zone, int act) {
+    gGameState.unk0 = character ? 1 : 0;
+    gGameState.unk10 = MENU_MODE_STORY;
+    gGameState.unk1C = (u8)zone;
+    gGameState.unk1D = (u8)act;
 }
 
 MenuRequest menus_stage_exit(MenuExit how, uint32_t score, int lives, int emeralds, uint32_t time) {

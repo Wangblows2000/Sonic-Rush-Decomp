@@ -144,6 +144,13 @@ void save_set_signature(const uint8_t sig[12]);
 /* VMU icon: 16 ARGB4444 colours + 32x32 4 bpp (512 bytes), from menudata.bin */
 void save_set_icon(const uint16_t pal[16], const uint8_t data[512]);
 
+/* VMU LCD pictures (48x32, 1 bpp, 6 bytes a row, MSB = leftmost, 1 = dark; from menudata.bin) and the
+ * one shown on every VMU screen (-1 = clear). Host builds: no-ops. */
+#define SAVE_LCD_FRAMES 4
+enum { SAVE_LCD_SEGA, SAVE_LCD_LOGO, SAVE_LCD_SONIC, SAVE_LCD_BLAZE };
+void save_set_lcd(const uint8_t frames[SAVE_LCD_FRAMES][192]);
+void save_lcd_show(int frame);
+
 /* backend (save_vmu.c on KOS; test/ provides a host file backend) */
 typedef struct {
     int (*present)(void);                        /* a storage device exists */

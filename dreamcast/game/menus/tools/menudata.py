@@ -117,6 +117,48 @@ def vmu_icon():
     return struct.pack("<16H", *vpal) + data
 
 
+LCD_SRC = ["sega_logo_sega", "title_logo_eng", "mnu_psel_bis_son", "mnu_psel_bis_blz"]   # SEGA, game logo, Sonic, Blaze
+
+
+def vmu_lcd(bg_dir):
+    """VMU screen pictures from the game's own art (the converted menu backgrounds): each BG's non-transparent
+    part fitted into 48x32 and thresholded at the picture's mean brightness; 6 bytes a row, MSB = leftmost, 1 = dark
+    (the bright parts of the art are drawn dark). A picture that is mostly bright (the SEGA card) is inverted."""
+    from PIL import Image
+    out = b""
+    for name in LCD_SRC:
+        b = menubg.parse((EXT / "files/bg" / (name + ".bbg")).read_bytes())
+        W, H, px = menubg.render(b)
+        pal = menubg.palette(b)
+        im = Image.new("RGBA", (W, H))
+        im.putdata([((pal[p] & 31) * 255 // 31, (pal[p] >> 5 & 31) * 255 // 31, (pal[p] >> 10 & 31) * 255 // 31,
+                     255 if p else 0) for p in px])
+        bb = im.split()[3].getbbox() or (0, 0, W, H)
+        im = im.crop(bb)
+        s = min(48.0 / im.width, 32.0 / im.height)
+        nw, nh = max(1, round(im.width * s)), max(1, round(im.height * s))
+        im = im.resize((nw, nh), Image.LANCZOS)
+        canvas = Image.new("RGBA", (48, 32), (0, 0, 0, 255))
+        canvas.paste(im, ((48 - nw) // 2, (32 - nh) // 2), im)
+        g = canvas.convert("L")
+        lit = [[g.getpixel((x, y)) for x in range(48)] for y in range(32)]
+        vals = sorted(v for r in lit for v in r)
+        # the area outside the art is black: it counts as dark, so a bright figure on black stays the figure
+        opaque = [v for v in vals if v > 0]
+        thr = max(24, sum(opaque) // max(1, len(opaque)) if opaque else 128)
+        on = [[lit[y][x] >= thr for x in range(48)] for y in range(32)]
+        invert = sum(map(sum, on)) > 0.5 * 48 * 32   # mostly bright (the white SEGA card): the logo is the dark part
+        rows = bytearray()
+        for y in range(32):
+            for xb in range(6):
+                v = 0
+                for k in range(8):
+                    v = v << 1 | (1 if on[y][xb * 8 + k] != invert else 0)
+                rows.append(v)
+        out += bytes(rows)
+    return out
+
+
 def font8(out):
     """Records name font: bg/font_ipl_8x8.bbg character tiles + Font_GetGlyphIndex's tables.
     font8.bin "RFNT" v1: u32 magic, u16 version, u16 ranges (0x39), u16 tiles, u16 pad,
@@ -301,6 +343,7 @@ def build(out):
     for name, (addr, size) in TABLES.items():
         sections.append((name, mem(addr, size)))
     sections.append(("vmu_icon", vmu_icon()))
+    sections.append(("vmu_lcd", vmu_lcd(out / "bg")))
     blob = bytearray(struct.pack("<4sHH", b"RMND", 1, len(sections)))
     off = 8 + 20 * len(sections)
     off = (off + 3) & ~3

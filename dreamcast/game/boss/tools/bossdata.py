@@ -656,6 +656,145 @@ def write_zone5_models(extract, models_dir):
         print("zone-5 model %s (warnings %d)" % (fn, len(rep["warnings"])))
 
 
+# ---------------------------------------------------------------------------------------------------
+# Per-character boss palettes.  The DS loads the palettes of the fight in Boss*_Create / Boss*_LoadPalettes
+# (Boss_LoadModelPalettes(model, names, files, slots, n): for each i the nbfp file number files[i] of the
+# stage's act archive over the palette named names[i] of the model's textures) with the tables indexed by
+# gGameState.unk0 (0 Sonic, 1 Blaze).  The DC textures are decoded, so the normal-state tables of the
+# character are applied here and written to a model package of their own: <model>_p1.dcm for Blaze, which
+# boss_res_load_model (boss_model.c) loads when the player is Blaze.  A call is (names address, count, files):
+# files = ("row", address, row length): u16 files[k][0..n-1];  ("one", address): the u16 at address + 2 k.
+BOSS_PALETTE_MODELS = [
+    # (act archive, model name, [stage-model file stem], calls in the order of the Create function)
+    ("z13", "bs1_neck",   "mod__bs1_neck__bs1_neck",   [(0x02364F9C, 4, ("row", 0x02362BD4, 4))]),
+    ("z13", "bs1_hammer", "mod__bs1_hammer__bs1_hammer", [(0x02364FAC, 4, ("row", 0x02362C24, 4))]),
+    ("z53", "bs1_neck",   "mod__bs1_neck__bs5_neck",   [(0x02364F9C, 4, ("row", 0x02362C04, 4))]),
+    ("z53", "bs1_hammer", "mod__bs1_hammer__bs5_hammer", [(0x02364FAC, 4, ("row", 0x02362C44, 4))]),
+    # Boss2_Create: body 7, head 9, neck 8, prop 10
+    ("z23", "bs2_body", "mod__bs2_body__bs2_body", [(0x02365110, 3, ("row", 0x02362E28, 3))]),
+    ("z23", "bs2_head", "mod__bs2_head__bs2_head", [(0x023651C8, 4, ("row", 0x02362E70, 4))]),
+    ("z23", "bs2_neck", "mod__bs2_neck__bs2_neck", [(0x023650FC, 1, ("one", 0x02362DD8))]),
+    ("z23", "bs2_prop", "mod__bs2_prop__bs2_prop", [(0x02365108, 1, ("one", 0x02362DD4))]),
+    # Boss3_LoadPalettes / Boss3_LoadBallPalette (flag 0)
+    ("z33", "bs3_body", "mod__bs3_body__bs3_body", [(0x02365488, 6, ("row", 0x02363148, 6))]),
+    ("z33", "bs3_ball", "mod__bs3_ball__bs3_ball", [(0x02365414, 1, ("one", 0x02363074))]),
+    # Boss4_LoadModelPalettes1 / 2 / 3 / 4 / 5 (flag 0)
+    ("z43", "bs4_body",  "mod__bs4_body__bs4_body",  [(0x02365710, 6, ("row", 0x02363620, 6))]),
+    ("z43", "bs4_arm",   "mod__bs4_arm__bs4_arm",    [(0x02365700, 4, ("row", 0x023635D0, 4))]),
+    ("z43", "bs4_ele",   "mod__bs4_ele__bs4_ele",    [(0x023655F8, 2, ("row", 0x02363518, 2))]),
+    ("z43", "bs4_rod",   "mod__bs4_rod__bs4_rod",    [(0x023655F0, 2, ("row", 0x02363520, 2))]),
+    ("z43", "bs4_enemy", "mod__bs4_enemy__bs4_enemy", [(0x023655E8, 1, ("one", 0x0236350C))]),
+    # Boss6_Create: body 6 (8 names, then the core palette), prop01 7, prop02 8, bult 9
+    ("z63", "bs6_body", "mod__bs6_body__bs6_body", [(0x023658E4, 8, ("row", 0x02363884, 8)),
+                                                    (0x023657E0, 1, ("one", 0x02363704))]),
+    ("z63", "bs6_prop01", "mod__bs6_prop01__bs6_prop01", [(0x023657E8, 1, ("one", 0x02363714))]),
+    ("z63", "bs6_prop02", "mod__bs6_prop02__bs6_prop02", [(0x023657EC, 1, ("one", 0x02363708))]),
+    ("z63", "bs6_bult", "mod__bs6_bult__bs6_bult", [(0x023657E4, 1, ("one", 0x0236370C))]),
+    # BossF_LoadModelPalettesAll, then BossFPartD8_LoadModelPalettesB / A (all on bsf_body)
+    ("zf3", "bsf_body", "mod__bsf_body__bsf_body", [(0x02365D6C, 13, ("row", 0x023640B8, 13)),
+                                                    (0x02365D54, 3, ("row", 0x02363E6C, 3)),
+                                                    (0x02365D60, 3, ("row", 0x02363E84, 3))]),
+]
+
+
+def write_boss_palette_models(extract, models_dir, rom_read):
+    """<stem>_p1.dcm (Blaze) of every model of BOSS_PALETTE_MODELS whose palettes differ from the package's own
+    (the Sonic ones): returns [(stage key, file)]."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.join(here, "../../../../tools/dreamcast/models"))
+    sys.path.insert(0, os.path.join(here, "../../../../tools/dreamcast/sprites"))
+    import g3d
+    import matanim
+    import nsbmd2dc
+    from nds_archive import open_narc, maybe_decompress
+    u16 = lambda a: struct.unpack("<H", rom_read(a, 2))[0]   # noqa: E731
+    u32 = lambda a: struct.unpack("<I", rom_read(a, 4))[0]   # noqa: E731
+
+    def cstr(a):
+        n = 0
+        while rom_read(a + n, 1) != b"\0":
+            n += 1
+        return rom_read(a, n).decode("latin1")
+    # pattern animations next to the boss models (nsbtp of the zone archives / mod)
+    btps = []
+    for z in ("z13", "z23", "z33", "z43", "z53", "z63", "z73", "zf3"):
+        for nm, d in open_narc(os.path.join(extract, "files", "narc", "%s_act_lz7.narc" % z)).files:
+            d = maybe_decompress(d)
+            if d[:4] == b"BTP0":
+                btps.append(matanim.parse_btp(d))
+    out = []
+    for arc, model, stem, calls in BOSS_PALETTE_MODELS:
+        files = open_narc(os.path.join(extract, "files", "narc", "%s_act_lz7.narc" % arc)).files
+        r = g3d.parse_bmd(open(os.path.join(extract, "files", "mod", model + ".nsbmd"), "rb").read())
+        tex = r["tex"]
+        res = {}
+        for k in (0, 1):
+            pdata = bytearray(tex["palette_data"])
+            for names_addr, n, spec in calls:
+                idxs = ([u16(spec[1] + (k * spec[2] + i) * 2) for i in range(n)] if spec[0] == "row"
+                        else [u16(spec[1] + 2 * k)])
+                for i in range(n):
+                    nm = cstr(u32(names_addr + 4 * i))
+                    raw = maybe_decompress(files[idxs[i]][1])
+                    off = tex["palettes"][nm]["offset"]
+                    pdata[off:off + len(raw)] = raw
+            res[k] = bytes(pdata)
+        if res[1] == bytes(tex["palette_data"]):
+            print("boss palette %s/%s: Blaze = package palettes" % (arc, stem))
+            continue
+        print("boss palette %s/%s: Sonic %s the package palettes; writing the Blaze package" %
+              (arc, stem, "=" if res[0] == bytes(tex["palette_data"]) else "DIFFERS FROM"))
+        tex["palette_data"] = res[1]
+        pairs = nsbmd2dc.pattern_pairs(r["models"][0], tex, btps) if tex else []
+        pkg, rep, _ = nsbmd2dc.convert_model(r["models"][0], tex, False, pairs)
+        fn = stem + "_p1.dcm"
+        with open(os.path.join(models_dir, fn), "wb") as f:
+            f.write(nsbmd2dc.write_dcm(pkg))
+        out.append((arc, fn))
+    return out
+
+
+def write_defeat_bg(extract, models_dir):
+    """boss_cl_01.dct / boss_cl_02.dct: concentrated_line_01 / 02.bbg (Boss_DrawExcBackground 6 / 7, the radial
+    lines of the defeat sequences, identical in every zone's act archive) as DCTX ARGB4444 textures, 256 x 192
+    in 256 x 256 (boss_screen.c).  Palette index 0 is transparent."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.join(here, ".."))
+    sys.path.insert(0, os.path.join(here, "../../ui/tools"))
+    sys.path.insert(0, os.path.join(here, "../../menus/tools"))
+    sys.path.insert(0, os.path.join(here, "../../../../tools/dreamcast/sprites"))
+    import uibg
+    from nds_archive import open_narc, maybe_decompress
+    files = dict(open_narc(os.path.join(extract, "files", "narc", "z13_act_lz7.narc")).files)
+    out = []
+    for n in (1, 2):
+        bbg = maybe_decompress(files["concentrated_line_0%d.bbg" % n])
+        # the char / screen data of the file: screen entries index VRAM tiles from the char base
+        import menubg
+        oscr = struct.unpack_from("<I", bbg, 12)[0]   # BBG: magic, size, chr, scr, pal offsets
+        scr = menubg.decompress(bbg[oscr:])
+        ents = struct.unpack("<%dH" % (len(scr) // 2), scr)
+        base = min(e & 0x3FF for e in ents)
+        b, W, H, px, pal = uibg.bbg_load(bbg, base)
+        assert (W, H) == (256, 192), (W, H)
+        tex = bytearray(256 * 256 * 2)
+        for y in range(H):
+            for x in range(W):
+                i = px[y * W + x]
+                if not i:
+                    continue
+                c = pal[i]
+                r, g, bl = c & 31, (c >> 5) & 31, (c >> 10) & 31
+                v = 0xF000 | (r >> 1) << 8 | (g >> 1) << 4 | (bl >> 1)
+                struct.pack_into("<H", tex, (y * 256 + x) * 2, v)
+        fn = "boss_cl_0%d.dct" % n
+        with open(os.path.join(models_dir, fn), "wb") as f:
+            f.write(struct.pack("<4sHHHH", b"DCTX", 256, 256, 2, 0) + bytes(tex))
+        out.append(fn)
+        print("defeat BG %s: tile base %d, %d opaque pixels" % (fn, base, sum(1 for v in px if v)))
+    return out
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--extract", default="extract/eur")
@@ -760,6 +899,9 @@ def main(argv):
           (sum(1 for arc, m in ANIM_LENGTHS if converted("%s:%s" % (arc, m), mat_ext[m[m.rindex("."):]])),
            len(effmats)))
     write_zone5_models(a.extract, a.models)
+    ASSETS.setdefault("z13", []).extend(write_defeat_bg(a.extract, a.models))
+    for arc, fn in write_boss_palette_models(a.extract, a.models, lambda ad, n: read_range(arm9, ov000, ad, n)):
+        ASSETS.setdefault(arc, []).append(fn)
     os.makedirs(a.out, exist_ok=True)
     with open(os.path.join(a.out, "bossdata.bin"), "wb") as f:
         f.write(out)

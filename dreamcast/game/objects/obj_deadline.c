@@ -44,7 +44,7 @@ static void Cannon_State_Aim(Obj *w) {
         } else if (l->timer == 0) {
             w->f1F4 |= 1;
             w->h.hitstop = 0x80;
-            z_spr_prio(&w->k.cannon.a, 1); /* sprA/sprB (@0x20C) */
+            z_spr_prio(&w->k.cannon.c, 1); /* spr2/spr3 of Cannon_State_Aim = sprC/sprD (@0x29C): the barrel; sprA/sprB stay behind the player */
             z_set_prio(w, 1);
         }
         if (!(l->move_flags & 0x2000)) {
@@ -60,7 +60,7 @@ static void Cannon_State_Aim(Obj *w) {
     w->h.shake_x = (s8)-((w->wC * 8 * ZCOS((u16)(w->h.angle << 8))) >> 12);
     w->h.shake_y = (s8)-((w->wC * 8 * ZSIN((u16)(w->h.angle << 8))) >> 12);
     if (w->wC == 0) {
-        z_spr_prio(&w->k.cannon.a, 2);
+        z_spr_prio(&w->k.cannon.c, 2);
         z_set_prio(w, 2);
     }
 }

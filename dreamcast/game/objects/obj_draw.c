@@ -447,7 +447,6 @@ static void *om_read(const char *path, uint32_t *size) {
 }
 
 static ObjModelSlot *om_load(const char *id) {
-    static dcm_local_t loc[DCM_MAX_JOINTS];
     char path[128];
     uint32_t size = 0;
     ObjModelSlot *s = NULL;
@@ -476,8 +475,11 @@ static ObjModelSlot *om_load(const char *id) {
         s->pal = NULL;
         return s;
     }
-    dcm_bind_locals(&s->m, loc);
-    dcm_pose(&s->m, loc, s->pal);
+    /* NNS_G3dDraw1Mat1Shp draws the shape's vertices as stored, with no node matrix: an identity palette
+     * (the bind pose would add the joint transforms; eff_barrier's shells are modelled 5 units below
+     * their joints, which lifted the shield by 16 px) */
+    for (i = 0; i < (s->m.hdr->num_palette ? s->m.hdr->num_palette : 1); i++)
+        dcm_mtx_identity(&s->pal[i]);
     s->state = 1;
     printf("objects: model %s loaded (%u bytes, vram free %lu)\n", id, (unsigned)size, (unsigned long)render_vram_free());
     return s;

@@ -36,7 +36,7 @@ takes about 1 s. The Flycast build used has states but no rewind and no Lua.
 - A state holds all of RAM, code included: it is valid only for the disc
   build that saved it.
 
-## Latest results (2026-11-29)
+## Latest results (2026-12-07)
 
 | Area | Result |
 | --- | --- |
@@ -71,6 +71,7 @@ takes about 1 s. The Flycast build used has states but no rewind and no Lua.
 | Hub music | quitting a stage restarts the zone map music |
 | Title, pause, special hint, save notice | title card characters in silhouette until the stage lights fade in; GO BACK on new stages; RESTART drawn from the pause sprites; the special-stage steering hint only until the player steers once per session; a save needing 17 blocks is not started on a fuller VMU, with a notice on the title screen |
 | Battle Play (2026-11-29) | each player's checkpoint is kept (the marker hit came before the players' frames swapped W.check); the boost bar fills (each viewport's HUD state is saved after drawing); the select dial keeps its white base |
+| Issues #10 / #12 (2026-12-07) | shield wraps the whole body (object models drawn without the bind pose) and both Battle players get one; Dead Line cannon shows the player spinning inside (the barrel, not the backing disc, goes in front); Night Carnival Shooter charge sound stops; special-stage D-pad steering ramps from fine steps; character select illustration over the name banner, no white base; act select panel; Battle quit prompt frame; credits characters behind the text and the staff-roll music at the level of the other tracks; save looks on every VMU; VMU LCD pictures; map greetings, encounter characters leave after the talk, last program of a sound bank plays (Blaze boss result and rank voices, Cream's goodbye); boss rings kept off screen, circular-arena facing, defeat cut-in and flash, Blaze boss palettes; Altitude Limit rockets and parachutes frame the player low (camera test). Flycast: cannon, shield, act select, map greeting and encounter, boss defeat effect, final boss defeat to staff roll, Altitude Limit saucer ride; the rest host tests |
 | Kit | clean unpack + `make_disc.sh` with the owner's ROM: disc built in 2 min 46 s, boots to a playable first act |
 
 Open items and accepted differences: KNOWN-ISSUES.md.

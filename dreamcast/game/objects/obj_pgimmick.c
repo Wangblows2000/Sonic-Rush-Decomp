@@ -131,7 +131,13 @@ typedef struct {
     u16 a, b;
     s32 count;
 } BarrierState;
-static BarrierState s_barrier[1]; /* the player's (Barrier_Create refuses player 2) */
+/* One per player slot: the DS refuses the second Player (unk325 != 0, Player_IsPlayer2) because there it is
+ * the rival's puppet, shown by the rival's own console with that console's barrier; Battle Play on one
+ * Dreamcast has two local players (both pid 0), each the "player 0" of its own DS. */
+static BarrierState s_barrier[2];
+static int barrier_slot(const DcPlayer *p) {
+    return (g_obj.n_players > 1 && g_obj.players[1].p == p) ? 1 : 0;
+}
 static void Barrier_Place(Obj *w, DcPlayer *p, u16 ang, int mask) {
     ObjMtx33 m, r;
     MTX_Identity33_(&m);
@@ -147,8 +153,8 @@ static void Barrier_Place(Obj *w, DcPlayer *p, u16 ang, int mask) {
     w->h.disp_flags |= 0x200; /* the player model is always drawn with the off-axis frustum (place_player_model) */
 }
 static void Barrier_State_Main(Obj *w) {
-    BarrierState *s = &s_barrier[0];
     DcPlayer *p = w->ppar;
+    BarrierState *s = &s_barrier[barrier_slot(p)];
     if (w != s->w[0])   /* the second view is moved by the first one's state */
         return;
     if (p != NULL) {
@@ -168,7 +174,7 @@ static void Barrier_Create(DcPlayer *p) {
     int i;
     if (p->pid != 0 || p->type != 1)
         return;
-    s = &s_barrier[0];
+    s = &s_barrier[barrier_slot(p)];
     if (s->w[0] != NULL && s->w[0]->used && s->w[0]->state == Barrier_State_Main && !(s->w[0]->h.obj_flags & 4))
         return;
     memset(s, 0, sizeof(*s));

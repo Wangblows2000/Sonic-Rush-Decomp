@@ -2371,10 +2371,11 @@ static void Boss3_Draw_PlayerOnArena(void) {
     g_boss_game.player_trans[1] = -p->y << 4;            /* unk180 */
     {
         u16 r;
+        /* modified: main.c applies RotY(0x4000) before this matrix: the DS offsets 0xc000 / 0x4000 become 0x8000 / 0 */
         if (p->disp_flags & 1)
-            r = 0xc000;
+            r = 0x8000;
         else
-            r = 0x4000;
+            r = 0;
         r += ang;
         MTX_RotY33(&g_boss_game.player_rot, SIN(r), COS(r)); /* unk158 */
     }

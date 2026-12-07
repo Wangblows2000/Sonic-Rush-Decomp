@@ -141,6 +141,7 @@ def converters():
         ("special stages", "dreamcast/game/special/tools/spdata.py", [], 12),
         ("cutscenes", "dreamcast/game/cutscene/tools/csdata.py", ["--out", b / "cutscene"], 12),
         ("cutscene sounds", "dreamcast/game/cutscene/tools/csbank.py", ["--out", b / "cutscene" / "sound"], 6),
+        ("attract demos", "dreamcast/game/demo/tools/demodata.py", ["--out", b / "demo"], 1),
     ]
 
 

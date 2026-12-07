@@ -409,7 +409,15 @@ static void test_navi(void) {
     run(2, 0, 0);
     CHECK(mn_navi_counter() == 5);           /* 5 -> 5: no step */
     CHECK(!NaviM_IsCounting());
-    /* intro: the face fades in over 60 frames, then the intro panel (26) for 0xf0 frames */
+    /* intro: the face fades in over 60 frames, then the intro panel (26) for 0xf0 frames. The map entry greeting
+     * (ZoneMap_Unk_ov001_022e8090) shows the face at step 5: wait for the talk's message 2 to hide it again. */
+    for (i = 0; i < 300; i++) {   /* the talk of the step fades it out (message 2) */
+        mn_navi_state(&face, &panel, &alpha);
+        if (alpha == -1)
+            break;
+        run(1, 0, 0);
+    }
+    CHECK(alpha == -1);
     NaviMsg_StartIntro();
     run(30, 0, 0);
     mn_navi_state(&face, &panel, &alpha);

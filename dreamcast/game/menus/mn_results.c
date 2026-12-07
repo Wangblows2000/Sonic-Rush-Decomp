@@ -666,13 +666,13 @@ static void init_spr(MnSpr *s, const MnRes *r, s32 anim, s32 prio, s32 oam, int 
 }
 
 /* The single 640x480 frame: the top screen (players, characters, WIN / LOSE / DRAW) fills the frame
- * at 2.5x; the touch screen's choice window ((0x10, 0x10)-(0xf0, 0x98): mnu_conf_result on BG2 with
+ * at 2.5x; the touch screen's choice window ((0x10, 0x10)-(0xf0, 0xa8): mnu_conf_result on BG2 with
  * the buttons and the cursor, the quit message box on BG0; the scrolling BG3 left out) opens over its
  * centre at 1.5x while the host chooses. */
 static void ResultsScreen_Compose(void) {
     mn_comp_reset(0);
     mn_comp_full(0);
-    mn_comp_add(1, 0x10, 0x10, 0xf0, 0x98, 152, 138, 1.5f, 1 << 3, 0);
+    mn_comp_add(1, 0x10, 0x10, 0xf0, 0xa8, 152, 138, 1.5f, 1 << 3, 0);
 }
 
 /* ResultsScreen_Create: CreateTask(the host's character, the guest's, the result kind), InitDisplay,

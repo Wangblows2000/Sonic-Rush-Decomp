@@ -58,6 +58,7 @@ python3 dreamcast/game/menus/tools/menudata.py --out "$KIT/build/dreamcast/menus
 python3 dreamcast/game/special/tools/spdata.py
 python3 dreamcast/game/cutscene/tools/csdata.py --out "$KIT/build/dreamcast/cutscene"
 python3 dreamcast/game/cutscene/tools/csbank.py --out "$KIT/build/dreamcast/cutscene/sound"
+python3 dreamcast/game/demo/tools/demodata.py --out "$KIT/build/dreamcast/demo"
 
 echo "== 5/5 disc image"
 SRDC_PREBUILT="$KIT/prebuilt" SRDC_OUT="$KIT/out" sh dreamcast/game/build_disc.sh

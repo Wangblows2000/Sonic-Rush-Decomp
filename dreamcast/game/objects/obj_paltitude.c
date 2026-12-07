@@ -532,3 +532,10 @@ void Player_State_Saucer(DcPlayer *p0) {
     dcp_act_land(p0, 0);
     z_call(p0->act_idle, p0);
 }
+
+/* (DC) the rising Altitude Limit rides (Saucer, Parachute, its release): the DS top screen
+ * showed the sky above the player; main.c frames the player low on the one TV screen */
+int obj_player_rising_ride(const DcPlayer *p) {
+    return p != NULL && (p->state == Player_State_Saucer || p->state == Player_State_Parachute
+                         || p->state == Player_State_ParachuteRelease);
+}

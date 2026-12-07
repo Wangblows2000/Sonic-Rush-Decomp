@@ -16,7 +16,7 @@
  *    SpecialStagePlayer_State_Run).  The stick target is low-pass filtered (1/4 per frame) so
  *    stick noise and flicks do not throw Sonic across the pipe.  The stick in its centre
  *    targets the bottom of the pipe (every frame, so also after a jump).  D-pad LEFT / RIGHT move the target along the pipe at
- *    SP_DPAD_RATE per frame from Sonic's position (held), D-pad DOWN brings it back to the
+ *    SP_DPAD_RATE0..1 per frame (ramping up while held) from Sonic's position (held), D-pad DOWN brings it back to the
  *    bottom; released, the target stays (as when the stylus is lifted).  Sonic's own
  *    movement (turn rate, momentum, collision) is the original.
  *  - homing attack (SpecialStagePlayer_CheckTouchTarget): A attacks the nearest attackable
@@ -49,13 +49,17 @@ enum {
     SP_STICK_DZ = 40,      /* special-stage dead zone (the engine's is smaller) */
     SP_STICK_FULL = 124,   /* |x| from here = full tilt (the wall) */
     SP_STICK_EDGE = 0x3a00, /* largest stick target below full tilt (the wall is 0x4000) */
-    SP_DPAD_RATE = 0x600   /* pipe angle per frame of a held D-pad direction */
+    SP_DPAD_RATE0 = 0x140, /* pipe angle per frame when a D-pad direction is first pressed (a tap = a fine step) */
+    SP_DPAD_RATE1 = 0x400, /* ... and after SP_DPAD_RAMP frames held (edge to edge in about half a second) */
+    SP_DPAD_RAMP = 24
 };
 
 static struct {
     int stick;             /* the stick is the steering input (until the D-pad steers) */
     int dpad_active;       /* a D-pad steering target is held */
     s32 dpad_angle;
+    int dpad_hold;         /* frames the current D-pad direction has been held */
+    int dpad_dir;
     s32 stick_angle;       /* filtered stick target */
     u32 prev_dpad;
     SpTrig lt, rt;
@@ -253,19 +257,31 @@ void sp_input_update(const InputState *in) {
         S.stick = 1;
         S.dpad_active = 0;
     } else if (dpad & (IN_LEFT | IN_RIGHT | IN_DOWN)) {
+        int dir, rate;
         if (!S.dpad_active) {
             S.dpad_active = 1;
             S.dpad_angle = (s16)p->unk16;
+            S.dpad_hold = 0;
+            S.dpad_dir = 0;
         }
-        if ((dpad & IN_LEFT) && !(dpad & IN_RIGHT))
-            S.dpad_angle -= SP_DPAD_RATE;
-        else if ((dpad & IN_RIGHT) && !(dpad & IN_LEFT))
-            S.dpad_angle += SP_DPAD_RATE;
-        else if (dpad & IN_DOWN) {
-            if (S.dpad_angle > SP_DPAD_RATE)
-                S.dpad_angle -= SP_DPAD_RATE;
-            else if (S.dpad_angle < -SP_DPAD_RATE)
-                S.dpad_angle += SP_DPAD_RATE;
+        dir = ((dpad & IN_LEFT) && !(dpad & IN_RIGHT)) ? -1 : ((dpad & IN_RIGHT) && !(dpad & IN_LEFT)) ? 1 : 2;
+        if (dir != S.dpad_dir) {   /* a new direction starts slow again */
+            S.dpad_dir = dir;
+            S.dpad_hold = 0;
+        }
+        /* a tap moves the target a little, a held direction speeds up: the stylus reaches any point at
+         * once, so a digital input must not sweep the whole pipe in a few frames */
+        rate = SP_DPAD_RATE0 + (SP_DPAD_RATE1 - SP_DPAD_RATE0) * (S.dpad_hold < SP_DPAD_RAMP ? S.dpad_hold : SP_DPAD_RAMP) / SP_DPAD_RAMP;
+        S.dpad_hold++;
+        if (dir < 0)
+            S.dpad_angle -= rate;
+        else if (dir == 1)
+            S.dpad_angle += rate;
+        else {
+            if (S.dpad_angle > rate)
+                S.dpad_angle -= rate;
+            else if (S.dpad_angle < -rate)
+                S.dpad_angle += rate;
             else
                 S.dpad_angle = 0;
         }

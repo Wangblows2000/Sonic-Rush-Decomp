@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "boss_internal.h"
+#include "boss.h"
 
 BossHooks g_boss_hooks;
 BossStatus gBossStatus;
@@ -596,6 +597,7 @@ int boss_init(int stage_id, const uint8_t *level, DcPlayer *player, int textures
     memset(&gBossStatus, 0, sizeof(gBossStatus));
     memset(&g_boss_stats, 0, sizeof(g_boss_stats));
     g_boss_game.player = player;
+    g_boss_game.unk0 = player != NULL ? (player->chara ? 1 : 0) : 0; /* gGameState.unk0: story character (palette tables) */
     g_boss_game.bright = 0;
     g_boss_game.exc_bg = -1;
     g_boss_game.cleared = 0;
@@ -777,6 +779,9 @@ void boss_shutdown(void) {
     g_boss_lights = NULL;
     boss_effects_shutdown();
     BossCamera_Destructor();
+#ifdef _arch_dreamcast
+    boss_screen_fx_release();
+#endif
     s_boss_kind = 0;
     s_stage = -1;
 }

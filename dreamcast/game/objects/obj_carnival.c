@@ -538,7 +538,7 @@ static void Shooter_State_Main(Obj *w) {
             if (w->cmap.rider == p) {
                 if (p->held & 0x80) {
                     if (w->w8 == 0)
-                        obj_sfx(0x73);
+                        obj_sfx_own(w, 0x73, -1); /* Sound_PlaySeqArcEx(w->unk1DC, 0, 0x73): the charge loop */
                     flag = 1;
                     w->w8++;
                     if ((u32)w->w8 > 0x40)
@@ -564,7 +564,7 @@ static void Shooter_State_Main(Obj *w) {
             if ((p->move_flags & 0x2000000) &&
                 ((!(w->h.disp_flags & 1) && !(p->disp_flags & 1)) || ((w->h.disp_flags & 1) && (p->disp_flags & 1)))) {
                 if (w->w8 == 0)
-                    obj_sfx(0x73);
+                    obj_sfx_own(w, 0x73, -1); /* Sound_PlaySeqArcEx(w->unk1DC, 0, 0x73): the charge loop */
                 flag = 1;
                 w->w8++;
                 if ((u32)w->w8 > 0x40)
@@ -601,7 +601,7 @@ static void Shooter_State_Main(Obj *w) {
     }
     if (!flag) {
         old = w->wC;
-        /* NNS_SndPlayerStopSeq (charge loop): dropped */
+        obj_sfx_own_stop(w, 0); /* NNS_SndPlayerStopSeq(w->unk1DC, 0) */
         w->wC = ObjShift_Set(w->wC, 0, 2, 0x200, 0x80);
         if (w->wC == 0)
             w->has_cmap = 1;

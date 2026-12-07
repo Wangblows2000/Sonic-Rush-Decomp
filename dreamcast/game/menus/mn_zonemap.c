@@ -405,6 +405,37 @@ static BOOL ZoneMap_IsBlazeNaviAvailable(s32 x) {
     return TRUE;
 }
 
+/* ZoneMap_Unk_ov001_022e2e9c / 2df0 / 2e40 / 2dcc */
+static BOOL ZoneMap_IsSonicStageBackStep(s32 id) {
+    switch (id) {
+    case 5: case 0xb: case 0x11: case 0x13: case 0x16: case 0x18: case 0x1b: case 0x1e: case 0x21: case 0x22:
+        return TRUE;
+    }
+    return FALSE;
+}
+static BOOL ZoneMap_IsSonicFreshStep(s32 id) {
+    switch (id) {
+    case 0: case 6: case 9: case 12: case 15: case 28: case 31:
+        return TRUE;
+    }
+    return FALSE;
+}
+static BOOL ZoneMap_IsBlazeStageBackStep(s32 id) {
+    switch (id) {
+    case 3: case 0xb: case 0xd: case 0xf: case 0x11: case 0x13: case 0x15: case 0x17: case 0x19: case 0x1b:
+    case 0x1d: case 0x20: case 0x21:
+        return TRUE;
+    }
+    return FALSE;
+}
+static BOOL ZoneMap_IsBlazeFreshStep(s32 id) {
+    switch (id) {
+    case 1: case 4: case 7: case 0x1e:
+        return TRUE;
+    }
+    return FALSE;
+}
+
 static void ZoneMap_SaveProgress(ZmState *p) {
     if (p->mode == 0)
         ZoneMap_SetSonicProgressFromStep((u32)p->unk4);
@@ -1535,8 +1566,8 @@ static void ZoneMap_RunBlazeStoryStep(void) {
     case 15: w->unk90 = 1; gTaskCurrent->func = ZoneMap_State_SelectNode; break;
     case 16:
         w->unk98 = 0x11;
-        w->map->nodes.pts[5].type = 5;   /* child->unk6c0 = 5 */
-        w->map->nodes.pts[6].type = 1;   /* child->unk6d0 = 1 */
+        w->map->nodes.pts[4].type = 5;   /* child->unk6c0 = 5 (type of node (0x6c0 - 0x680) / 16) */
+        w->map->nodes.pts[5].type = 1;   /* child->unk6d0 = 1 */
         w->unk14 = 5;
         ZoneMap_Action_ScrollToPathStart(0x10, 4, 6);
         break;
@@ -1545,7 +1576,7 @@ static void ZoneMap_RunBlazeStoryStep(void) {
     case 19: w->unk90 = 1; gTaskCurrent->func = ZoneMap_State_SelectNode; break;
     case 20:
         w->unk98 = 0x15;
-        w->map->nodes.pts[6].type = 1;
+        w->map->nodes.pts[5].type = 1;
         ZoneMap_Action_ScrollToPathStart(0x11, 5, 8);
         break;
     case 21: w->unk90 = 1; gTaskCurrent->func = ZoneMap_State_SelectNode; break;
@@ -1553,8 +1584,8 @@ static void ZoneMap_RunBlazeStoryStep(void) {
     case 23: w->unk90 = 1; gTaskCurrent->func = ZoneMap_State_SelectNode; break;
     case 24:
         w->unk98 = 0x19;
-        w->map->nodes.pts[11].type = 5;   /* child->unk720 = 5 */
-        w->map->nodes.pts[12].type = 1;   /* child->unk730 = 1 */
+        w->map->nodes.pts[10].type = 5;   /* child->unk720 = 5 */
+        w->map->nodes.pts[11].type = 1;   /* child->unk730 = 1 */
         w->unk14 = 0xb;
         ZoneMap_Action_ScrollToPathStart(0x13, 10, 0xc);
         break;
@@ -1563,7 +1594,7 @@ static void ZoneMap_RunBlazeStoryStep(void) {
     case 27: w->unk90 = 1; gTaskCurrent->func = ZoneMap_State_SelectNode; break;
     case 28:
         w->unk98 = 0x1d;
-        w->map->nodes.pts[12].type = 1;
+        w->map->nodes.pts[11].type = 1;
         ZoneMap_Action_ScrollToPathStart(0x14, 0xb, 0xd);
         break;
     case 29: w->unk90 = 1; gTaskCurrent->func = ZoneMap_State_SelectNode; break;
@@ -2452,7 +2483,17 @@ static ZmState *ZoneMap_CreateState(ZoneMapWork *map, s32 alt, s32 mode) {
         ZoneMap_CreateFadeTask(0x10, 0, 8, 0, 1, 1);
     else
         w->unk74 = 0x10;
-    /* navi greeting message ids: navigator panel only */
+    /* greeting: 0x1b (welcome back from a stage) / 3 / 0x1a (entering the map) */
+    if (w->mode == 0 ? ZoneMap_IsSonicNaviAvailable(w->unk4) : ZoneMap_IsBlazeNaviAvailable(w->unk8)) {
+        BOOL back = (w->mode == 0) ? ZoneMap_IsSonicStageBackStep(w->unk4) : ZoneMap_IsBlazeStageBackStep(w->unk8);
+        BOOL fresh = (w->mode == 0) ? ZoneMap_IsSonicFreshStep(w->unk4) : ZoneMap_IsBlazeFreshStep(w->unk8);
+        if (alt != 0)
+            ZoneMap_SetNaviMessage(map->unk1cc4, back ? 0x1b : 3);
+        else
+            ZoneMap_SetNaviMessage(map->unk1cc4, fresh ? 3 : 0x1a);
+    } else {
+        ZoneMap_SetNaviMessage(map->unk1cc4, 0);
+    }
     ZoneMap_CheckNewEmerald(w);
     if (mode != 0) {
         if (w->unk9c != 0)

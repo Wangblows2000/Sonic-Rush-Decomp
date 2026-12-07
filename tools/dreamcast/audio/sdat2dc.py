@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -92,6 +93,17 @@ def to_mono_if_same(p):
     with wave.open(str(p), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(m.tobytes())
     return 1
+
+
+def scale_pcm16(p, factor):
+    """Multiply a PCM16 WAV by `factor` (clipped), in place."""
+    import numpy as np
+    with wave.open(str(p)) as w:
+        ch, rate, n = w.getnchannels(), w.getframerate(), w.getnframes()
+        x = np.frombuffer(w.readframes(n), np.int16).astype(np.float64)
+    y = np.clip(np.rint(x * factor), -32768, 32767).astype(np.int16)
+    with wave.open(str(p), "wb") as w:
+        w.setnchannels(ch); w.setsampwidth(2); w.setframerate(rate); w.writeframes(y.tobytes())
 
 
 def pad_even(p):
@@ -346,6 +358,14 @@ class Converter:
                         kp = Path(self.a.keep_pcm) / rel
                         kp.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copy(pcm, kp)
+                    # a STRM (the credits rolls) is not a rendered sequence, so it got neither of the two levels
+                    # every other track has: the STRM volume of the INFO block (NNSi_SndArcStrmMain turns it into
+                    # the player volume through the NNS decibel table, 0.1 dB) and the port mix gain (MIX_GAIN_TL).
+                    # Without them the credits music was ~14 dB louder than the other music (vol 72 -> -4.9 dB).
+                    dbt = struct.unpack("<128h", sdatlib.nns_decibel_table(self.a.extract)[0])
+                    scale_pcm16(pcm, 10 ** (dbt[max(0, min(127, int(s["vol"])))] / 200.0) * 2 ** (-MIX_GAIN_TL / 16.0))
+                    e["gain_db"] = round(dbt[max(0, min(127, int(s["vol"])))] / 10.0 - MIX_GAIN_TL * 0.375, 2)
+                    e["note"] = "STRM volume (INFO) and the port mix gain are baked into the samples"
                     pad_even(pcm)
                     size = encode(self.a.wav2adpcm, pcm, self.out / rel, interleaved=(ch == 2))
                     e.update(status="ok", output=rel, adpcm_bytes=size, pcm16_bytes=n * ch * 2,

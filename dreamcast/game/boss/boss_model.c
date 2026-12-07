@@ -28,6 +28,7 @@ void boss_model_set_dir(const char *d) {
     strncpy(s_model_dir, d, sizeof(s_model_dir) - 1);
     s_model_dir[sizeof(s_model_dir) - 1] = 0;
 }
+const char *boss_model_dir(void) { return s_model_dir; }
 int g_boss_upload_textures;
 u8 *g_boss_debug_fb;     /* host only: boss_draw splats vertices here */
 u32 g_boss_debug_color;
@@ -113,6 +114,22 @@ int boss_res_load_model(BossModelRes *r, const char *file) {
     size_t n;
     memset(r, 0, sizeof(*r));
     snprintf(path, sizeof(path), "%s/%s", s_model_dir, file);
+    if (g_boss_game.unk0 == 1) {
+        /* Blaze: <name>_p1.dcm holds the palettes Boss_LoadModelPalettes loads for gGameState.unk0 = 1
+         * (bossdata.py BOSS_PALETTE_MODELS); the packages whose Blaze palettes are the Sonic ones have none */
+        char alt[192];
+        size_t len = strlen(path);
+        FILE *f;
+        if (len > 4 && !strcmp(path + len - 4, ".dcm") && len + 3 < sizeof(alt)) {
+            memcpy(alt, path, len - 4);
+            strcpy(alt + len - 4, "_p1.dcm");
+            f = fopen(alt, "rb");
+            if (f != NULL) {
+                fclose(f);
+                strcpy(path, alt);
+            }
+        }
+    }
     r->bytes = slurp(path, &n);
     if (r->bytes == NULL) {
         boss_log("missing", 0, 0);

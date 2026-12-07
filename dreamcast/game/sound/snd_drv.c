@@ -52,19 +52,23 @@ static int read_inst(int bankNo, int prg, int key, Inst *o) {
     if ((uint32_t)prg >= cnt) return 0;
     uint32_t v = rd32(bank + 0x3C + 4 * prg);
     int type = v & 0xFF; uint32_t off = v >> 8;
-    if (off + 12 > bankSize) return 0;
+    /* a type 1..5 record is 10 bytes (wave, swar, key, A, D, S, R, pan): the last program of a bank may end the
+     * file (sys bank 11 program 103: Blaze's boss result voice), so only the bytes each type reads are checked */
+    if (off + 10 > bankSize) return 0;
     const uint8_t *d = bank + off;
     switch (type) {
     case 1: case 2: case 3: case 4: case 5: parse_param(d, type, o); return 1;
     case 16: {
         int lo = d[0], hi = d[1];
         if (key < lo || key > hi) return 0;
+        if (off + 2 + (uint32_t)(key - lo + 1) * 12 > bankSize) return 0;
         const uint8_t *e = d + 2 + (key - lo) * 12;
         parse_param(e + 2, e[0], o); return 1;
     }
     case 17: {
         int r = 0;
         while (key > d[r]) { r++; if (r >= 8) return 0; }
+        if (off + 8 + (uint32_t)(r + 1) * 12 > bankSize) return 0;
         const uint8_t *e = d + 8 + r * 12;
         parse_param(e + 2, e[0], o); return 1;
     }

@@ -41,6 +41,9 @@ static s32 s_z6_t;
 static int s_z6_on;
 /* the window: raw single-screen camera (s_l[2]) -> eased (s_win_*) */
 static s32 s_win_x, s_win_y, s_raw_prev_y;
+/* (DC) vertical bias of the window: the DS top screen showed what is above the player on
+ * the Altitude Limit rocket platforms and parachutes; one TV screen frames the player low */
+static s32 s_win_bias, s_win_bias_target, s_win_bias_applied;
 static int s_win_snap, s_respawn;
 /* ScreenShake task work */
 static struct { u16 flags; s16 t; u8 mode; s8 x, y; } s_shake;
@@ -61,6 +64,7 @@ const CamGlobal *camera_global(void) { return &s_g; }
 u32 camera_flags2(void) { return F2(); }
 const CamStats *camera_stats(void) { return &s_stats; }
 void camera_set_zone_hook(void (*fn)(void)) { s_zone_hook = fn; }
+void camera_set_window_bias(s32 px) { s_win_bias_target = px * (s32)C(0).h; }
 void camera_get_view(s32 *x, s32 *y) { *x = s_win_x; *y = s_win_y; }
 /* gCamera[1]: the DS's other screen (spawning only; never drawn) */
 void camera_get_partner_view(s32 *x, s32 *y) {
@@ -750,10 +754,12 @@ static void window_finish(void) {
     if (s_win_snap) {
         s_win_y = raw;
         s_win_snap = 0;
+        s_win_bias = s_win_bias_target;
         s_stats.snaps++;
     } else {
         /* move with the raw camera; a jump of the raw camera (a gimmick lock, the lead
          * offset of a screen swap, a look pan ended by the pair) is eased out */
+        s_win_y -= s_win_bias_applied;
         step = raw - s_raw_prev_y;
         if (ABS(step) > 0x2000)
             step = 0;
@@ -771,6 +777,13 @@ static void window_finish(void) {
         }
     }
     s_raw_prev_y = raw;
+    /* ease the bias 1.5 px a frame */
+    if (s_win_bias < s_win_bias_target)
+        s_win_bias = s_win_bias + 0x180 < s_win_bias_target ? s_win_bias + 0x180 : s_win_bias_target;
+    else if (s_win_bias > s_win_bias_target)
+        s_win_bias = s_win_bias - 0x180 > s_win_bias_target ? s_win_bias - 0x180 : s_win_bias_target;
+    s_win_y += s_win_bias;
+    s_win_bias_applied = s_win_bias;
     /* the player stays inside the window */
     if (pl) {
         lo = pl->y - (C(0).h * 0xc0 - WIN_BOTTOM * C(0).h / 0x100);
@@ -1056,6 +1069,7 @@ static void place_at_player(DcPlayer *p) {
     s_win_x = s_l[2].x;
     s_win_y = s_raw_prev_y = s_l[2].y;
     s_win_snap = 1;
+    s_win_bias_applied = 0;
 }
 
 static void (*s_prev_restart)(void *ctx, DcPlayer *p);

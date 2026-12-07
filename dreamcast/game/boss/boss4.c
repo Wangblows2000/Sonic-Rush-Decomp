@@ -1044,10 +1044,11 @@ static void Boss4_Draw_PlayerOnArena(void) {
         return;
     Boss4_WrapArenaX(&p->x);
     Boss4_ObjArenaPosToWorld(g_boss_game.player_trans, ang, p); /* unk17C */
+    /* modified: main.c applies RotY(0x4000) before this matrix: the DS facing offsets 0xc000 / 0x4000 become 0x8000 / 0 */
     if (p->disp_flags & 1)
-        off = 0xc000;
+        off = 0x8000;
     else
-        off = 0x4000;
+        off = 0;
     MTX_RotY33(&g_boss_game.player_rot, SIN((u16)(off + ang[0])), COS((u16)(off + ang[0]))); /* unk158 */
     g_boss_game.player_trans_valid = 1;
     st = (s32)gBossStatus.unk4;

@@ -1081,10 +1081,12 @@ static void Boss2_Draw_PlayerOnArena(void) {
     BossArena_ArcToCirclePos(0x1152f0, 0x6cd988, p->x << 4, &g_boss_game.player_trans[0],
                              &g_boss_game.player_trans[2], &ang);  /* unk17C / unk184 */
     g_boss_game.player_trans[1] = -p->y << 4;                     /* unk180 */
+    /* modified: main.c's player placement applies RotY(0x4000) before this matrix (as BossF's ride needs),
+     * so the facing offsets 0xc000 / 0x4000 of the original are 0x8000 / 0 here: the net rotation is the DS one */
     if (p->disp_flags & 1)
-        off = 0xc000;
+        off = 0x8000;
     else
-        off = 0x4000;
+        off = 0;
     MTX_RotY33(&g_boss_game.player_rot, SIN((u16)(off + ang)), COS((u16)(off + ang))); /* unk158 */
     g_boss_game.player_trans_valid = 1;
     if (gBoss2->unk20C & 0x20)

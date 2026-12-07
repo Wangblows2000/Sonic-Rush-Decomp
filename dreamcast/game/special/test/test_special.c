@@ -412,9 +412,9 @@ int main(int argc, char **argv) {
         SpObj *p = SpecialStage_GetPlayer();
         InputState dl = in_hold(IN_LEFT), dd = in_hold(IN_DOWN), n = in_none();
         int stay;
-        for (i = 0; i < 8; i++)
+        for (i = 0; i < 24; i++)
             special_run_frame(&dl);
-        CHECK((s16)p->unk134 < -0x2000 && (s16)p->unk134 > -0x4000, "D-pad left held 8 frames: target moves along the pipe (%d)",
+        CHECK((s16)p->unk134 < -0x2000 && (s16)p->unk134 > -0x4000, "D-pad left held 24 frames: target moves along the pipe (%d)",
               (s16)p->unk134);
         for (i = 0; i < 40; i++)
             special_run_frame(&n);

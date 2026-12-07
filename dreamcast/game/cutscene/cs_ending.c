@@ -1656,6 +1656,11 @@ static void StaffRoll_Draw(void) {
     /* main BG3 base, then BG1/BG2/BG0 credits column (or BG1 = the extra pictures) */
     if (p->main_layers & 8)
         layer_draw(&p->bg[0], 0, 0);
+    /* the running characters are OBJ priority 3 (StaffRoll_InitSprites, flags 0x60000): in front of the
+     * BG3 base, behind the credit text on BG0 / BG1 / BG2 (priority 1 / 0 / 2) */
+    if (p->mode != 2)
+        for (i = 0; i < 3; i++)
+            AnimatorSprite_Draw(&p->ps[i]);
     if (p->main_bg1 >= 0 && p->main_bg1 < 15) {
         CsTex *t = layer_tex(&p->bg[p->main_bg1]);
         if (t && (p->main_layers & 2))
@@ -1669,9 +1674,6 @@ static void StaffRoll_Draw(void) {
             p->credit[i].bright = 255;
             AnimatorSprite_Draw(&p->credit[i]);
         }
-    if (p->mode != 2)
-        for (i = 0; i < 3; i++)
-            AnimatorSprite_Draw(&p->ps[i]);
     /* the sub screen's closing card (SEGA logo, licence): sub (0,16)-(256,160) at
      * x1.25, under the final logo, over the characters */
     if (p->sub_card && (p->sub_layers & 2) && p->bg[2].ok) {

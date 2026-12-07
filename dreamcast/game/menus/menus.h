@@ -90,6 +90,7 @@ typedef enum {
 } MenuExit;
 /* score = data_022c4590.unk4, lives = data_022c4590.unk14, emeralds = gGameState.unk28,
  * time = gGameState.unk20 (frames, time attack records) */
+void menus_debug_story_stage(int character, int zone, int act);   /* test builds only */
 MenuRequest menus_stage_exit(MenuExit how, uint32_t score, int lives, int emeralds, uint32_t time);
 
 /* ------------------------------------------------------------ Battle Play (menus/mn_vs.c)

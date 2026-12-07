@@ -410,6 +410,13 @@ static void ZoneActSelect_Destructor(void) {
     ActSelWork *w = TASK_WORK(ActSelWork);
     Background_Hide(0, 1);
     Background_Hide(0, 2);
+    /* back to the zone map's layer priorities (ZoneMap_InitDisplay: BG0 3D 2, BG1 1, BG2 0, BG3 3): the map is
+     * not re-initialised when the act select is left with B, and a stale BG2 priority put the map's character
+     * model over its pause menu */
+    Background_SetPriority(0, 0, 2);
+    Background_SetPriority(0, 1, 1);
+    Background_SetPriority(0, 2, 0);
+    Background_SetPriority(0, 3, 3);
     mn_bg_free(w->bg0);
     mn_bg_free(w->bg1);
     mn_res_free(w->res2);
@@ -443,7 +450,7 @@ void ZoneActSelect_Create(s32 a, s32 b, s32 c) {
     /* ZoneActSelect_InitDisplay: BG1/BG2 of the main engine, the map BG off */
     Background_Hide(0, 3);
     Background_SetPriority(0, 1, 1);
-    Background_SetPriority(0, 2, 2);
+    Background_SetPriority(0, 2, 0);   /* BG2CNT priority 0 (ZoneActSelect_InitDisplay): the panel frame over the stripes */
     Background_SetSize(0, 2, 0, 0);
     gDisplayMain[1].x = gDisplayMain[1].y = gDisplayMain[2].x = gDisplayMain[2].y = 0;
     mn_comp_reset(0);

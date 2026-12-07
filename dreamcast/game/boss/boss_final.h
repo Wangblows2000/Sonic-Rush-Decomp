@@ -38,6 +38,7 @@ enum { BOSS_HELP_ENEMY_ROOM_FIX = 2 };
  * (BG0) is brightened towards white by evy/16 (mode 2) - laser glow, impact flashes,
  * the white-out before the sky phase.  mode 0: off. */
 void bossf_blend(s32 *mode, s32 *evy);
+void bossf_debug_defeat(void);   /* test builds: defeat the final boss now */
 
 /* Boss_LoadModelPalettes state (the palettes themselves are not swapped natively): set 0 all of bsf_body,
  * 1 fist L, 2 fist R, 3 one bsf_body palette.  bossf_palette: the first palette index loaded last (-1 none);

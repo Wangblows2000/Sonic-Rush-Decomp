@@ -315,6 +315,8 @@ typedef struct {
     s32 st_widths[47];              /* data_ov001_02316028 */
     u16 vmu_pal[16];
     u8 vmu_icon[512];
+    u8 vmu_lcd[4][192];   /* VMU screen pictures (SAVE_LCD_*); optional section */
+    u8 has_lcd;
     int ok;
 } MnData;
 extern MnData g_mn_data;

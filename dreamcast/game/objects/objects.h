@@ -311,4 +311,6 @@ s32 objects_player_box_cx(const DcPlayer *a, const DcPlayer *b);
 s32 objects_player_box_cy(const DcPlayer *a, const DcPlayer *b);
 /* the position of the object whose task is running (0: none, e.g. the player's own code) */
 int objects_current_pos(s32 *x, s32 *y);
+/* (DC) the player rides a rising Altitude Limit gimmick (Saucer, Parachute): frame it low */
+int obj_player_rising_ride(const DcPlayer *p);
 #endif

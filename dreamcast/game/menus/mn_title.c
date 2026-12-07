@@ -408,6 +408,7 @@ static TitleScreenWork *TitleScreen_Create(void) {
 }
 
 void TitleScreen_Start(void) {
+    save_lcd_show(SAVE_LCD_LOGO);   /* the VMU screens */
     if (BRIGHT_MAIN != 0x10 && BRIGHT_MAIN != -0x10) {
         BRIGHT_MAIN = -0x10;
         BRIGHT_SUB = -0x10;

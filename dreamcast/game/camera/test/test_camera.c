@@ -229,6 +229,21 @@ static void test_look(void) {
         CHECK(best >= 60 * 256 && best <= 78 * 256, "look down pan %d px", best >> 8);
         for (f = 0; f < 120; f++)
             frame(0);
+        /* (DC) window bias (Altitude Limit rising rides): eased in, the player stays in the
+         * window, eased back out */
+        camera_get_view(&wx, &wy0);
+        camera_set_window_bias(-0x38);
+        for (f = 0; f < 60; f++)
+            frame(0);
+        camera_get_view(&wx, &wy);
+        printf("  [bias] -56: window moved %d px, player at %d px from the top\n", (wy0 - wy) >> 8, (P.y - wy) >> 8);
+        CHECK(wy0 - wy >= 48 * 256 && wy0 - wy <= 64 * 256, "window bias moved %d px", (wy0 - wy) >> 8);
+        CHECK(P.y - wy <= 0xa8 * 256, "player inside the biased window");
+        camera_set_window_bias(0);
+        for (f = 0; f < 60; f++)
+            frame(0);
+        camera_get_view(&wx, &wy);
+        CHECK(DCP_ABS(wy - wy0) <= 8 * 256, "window bias eased back (%d px off)", (wy - wy0) >> 8);
         return;
     }
     printf("  [look] no flat spot found\n");

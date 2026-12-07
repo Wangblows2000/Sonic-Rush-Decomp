@@ -342,7 +342,7 @@ def assemble(root, out, first_read, coverage_exe=None, routes_exe=None):
     e = os.environ
     for var, fname in (("SRDC_START", "start.txt"), ("SRDC_STARTPOS", "startpos.txt"), ("SRDC_SPECIAL", "special.txt"),
                        ("SRDC_MENUSAVE", "menusave.txt"), ("SRDC_DEMOLEAD", "demolead.txt"),
-                       ("SRDC_AUTOCLEAR", "autoclear.txt"), ("SRDC_AUTODIE", "autodie.txt"),
+                       ("SRDC_AUTOCLEAR", "autoclear.txt"), ("SRDC_STORYCLEAR", "storyclear.txt"), ("SRDC_BOSSDEFEAT", "bossdefeat.txt"), ("SRDC_AUTODIE", "autodie.txt"),
                        ("SRDC_AUTOMAP", "automap.txt"), ("SRDC_SPAWN", "spawn.txt"), ("SRDC_BOSSHP", "bosshp.txt")):
         if e.get(var):
             put(fname, e[var] + "\n")

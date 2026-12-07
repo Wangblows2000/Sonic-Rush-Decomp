@@ -154,6 +154,8 @@ static int g_dbg_special = -1;   /* test builds: /cd/debug/special.txt = act fra
  * StageShutdown_Create(ClearDemo_Create)); in a boss act Stage_OnBossCleared runs instead (the
  * fight is skipped), and the Extra boss counts as beaten after N frames of its fight */
 static int g_dbg_autoclear = -1;
+static int g_dbg_bossdefeat;   /* test builds: /cd/debug/bossdefeat.txt "N": the final boss is defeated at stage frame N */
+static int g_dbg_storyclear;   /* test builds: /cd/debug/storyclear.txt: a cleared final boss goes on to the ending (the menus are not running in a debug start) */
 /* test builds: /cd/debug/autodie.txt "N L": at stage frame N the lives are set to L and the
  * player is put below the map (pit death; L 1: game over) */
 static int g_dbg_autodie = -1, g_dbg_autodie_lives = 1, g_dbg_autodie_armed;   /* once per stage start */
@@ -323,6 +325,7 @@ static void boss_stage_restart(Level *lv)
 
 static void load_player_model(void)
 {
+    save_lcd_show(g_chara == 1 ? SAVE_LCD_BLAZE : SAVE_LCD_SONIC);   /* VMU screens: the playing character */
     if(g_model_ok && g_model_chara == g_chara) return;
     g_model_chara = g_chara;
     /* body + ball model of the character, son.dca / son.dcv, Player_SetAnimation tables
@@ -535,6 +538,7 @@ static void enter_front_end(void)
 {
     frameprof_scene("front end", 0);
     g_frontend = 1;
+    save_lcd_show(SAVE_LCD_LOGO);
     bgm_stage_end();
     bgm_set_context("sys");
     audio_music_stop();
@@ -1450,6 +1454,8 @@ int main(int argc, char **argv)
         char *ac = load_file("/cd/debug/autoclear.txt", &dsz);
         if(bh) { g_dbg_bosshp = atoi(bh); free(bh); printf("debug: boss hit points held at %d\n", g_dbg_bosshp); g_boss_hooks.log = dbg_boss_log; }
         char *ad = load_file("/cd/debug/autodie.txt", &dsz);
+        { char *bd = load_file("/cd/debug/bossdefeat.txt", &dsz); if(bd) { g_dbg_bossdefeat = atoi(bd) > 0 ? atoi(bd) : 600; free(bd); printf("debug: boss defeat at frame %d\n", g_dbg_bossdefeat); } }
+        { char *sc = load_file("/cd/debug/storyclear.txt", &dsz); if(sc) { g_dbg_storyclear = 1; free(sc); printf("debug: storyclear\n"); } }
         char *sw = load_file("/cd/debug/spawn.txt", &dsz);
         if(sw) { sw = realloc(sw, dsz + 1); sw[dsz] = 0; sscanf(sw, "%d %d %d %d", &g_dbg_spawn_x, &g_dbg_spawn_y, &g_dbg_spawn_tension, &g_dbg_spawn_boost); free(sw);
                  printf("debug: spawn at %d,%d tension %d\n", g_dbg_spawn_x, g_dbg_spawn_y, g_dbg_spawn_tension); }
@@ -1466,6 +1472,7 @@ int main(int argc, char **argv)
         if(d) { int v = atoi(d); if(v >= 0 && v < (int)NUM_STAGES) stage = v; free(d); dbg_start = 1; printf("debug start stage %d\n", stage); }
     }
     if(dbg_start) {
+        if(g_dbg_storyclear) menus_init();   /* the stage exit needs the menus (save, results scenes) */
         ok = load_stage(&lv, stage) == 0;
         if(ok && g_player_ok) spawn_player(&lv);
     } else {
@@ -1654,6 +1661,8 @@ int main(int argc, char **argv)
                 printf("debug: boss hit points %d -> %d\n", gBossStatus.unk8, g_dbg_bosshp);
                 gBossStatus.unk8 = (u16)g_dbg_bosshp;
             }
+            /* (DC) Altitude Limit rocket platforms / parachutes: show the sky above (the DS top screen) */
+            camera_set_window_bias(g_obj_ok && obj_player_rising_ride(&g_player) ? -0x38 : 0);
             camera_update();   /* Camera_Main (task 0x80): the DS screen pair, the DC window, ZoneBg / ZoneFx */
             if(g_obj_ok) {
                 /* The DS spawns objects for both screens: view 1 is the area the DS
@@ -1711,6 +1720,7 @@ int main(int argc, char **argv)
                        g_player.gimmick, (unsigned)g_player.held, pc ? (int)pc->g3F4 : -1, (int)g_player.timer, (int)g_player.tension,
                        (long)(vx >> 8), (long)(vy >> 8), (unsigned long)objects_stats()->despawned, (unsigned long)objects_stats()->live);
             }
+            if(g_dbg_bossdefeat > 0 && g_is_boss && g_dcp_world.zone == 7 && (int)g_dcp_world.frame == g_dbg_bossdefeat) bossf_debug_defeat();
             if(g_dbg_autoclear > 0 && (int)g_dcp_world.frame == g_dbg_autoclear) {
                 printf("debug: autoclear z%d a%d (%s)\n", g_dcp_world.zone, g_dcp_world.act, g_is_boss ? "boss" : "goal");
                 if(g_is_boss) { if(!boss_cleared()) boss_cleared_hook(NULL); }
@@ -1811,6 +1821,7 @@ int main(int argc, char **argv)
             if(bm == 2 && evy > 0)
                 draw_rect_screen(NULL, PVR_LIST_TR_POLY, 0, 0, 640, 480, 0, 0, 0, 0, 9.5f,
                                  ((uint32_t)(evy > 16 ? 255 : evy * 255 / 16) << 24) | 0xffffff);
+            boss_draw_screen_fx();   /* defeat: BG2 radial lines (Boss_DrawExcBackground) + master brightness flash */
         }
         if(ok && !g_is_boss) zonefx_draw_tr();   /* Water Palace: surface sprites (ZoneFx_Zone2_DrawSprites) */
         if(g_flash > 0) {
@@ -1857,6 +1868,7 @@ int main(int argc, char **argv)
                 if(ok && g_player_ok) spawn_player(&lv);
                 continue;
             }
+            if(g_dbg_storyclear) menus_debug_story_stage(g_chara, g_dcp_world.zone, g_dcp_world.act);
             if(k == UI_EXIT_NEXT_ACT || (k == UI_EXIT_TRY_AGAIN && ui_exit_cleared()))
                 r = menus_stage_exit(MENU_EXIT_CLEARED, total, g_dcp_world.lives, g_emeralds, g_dcp_world.frame);
             else if(k == UI_EXIT_TRY_AGAIN)   /* time attack: pause quit / Stage_ExitAfterFail, no record */
@@ -1865,7 +1877,7 @@ int main(int argc, char **argv)
                 r = menus_stage_exit(MENU_EXIT_QUIT, total, g_dcp_world.lives, g_emeralds, 0);
             else
                 r = menus_stage_exit(MENU_EXIT_GAME_OVER, 0, 0, g_emeralds, 0);
-            if(dbg_start && (k == UI_EXIT_NEXT_ACT || g_sweep) && r.kind != MENU_REQ_STAGE) {   /* sweep: past a game over too */
+            if(dbg_start && !g_dbg_storyclear && (k == UI_EXIT_NEXT_ACT || g_sweep) && r.kind != MENU_REQ_STAGE) {   /* sweep: past a game over too */
                 /* test builds without menus: continue in story order */
                 const char *nx = k_stages[(stage + 1) % NUM_STAGES];
                 r.kind = MENU_REQ_STAGE; r.zone = nx[1] == 'f' ? 7 : nx[1] - '1';

@@ -155,6 +155,14 @@ void boss_camera_eye(float eye[3], float at[3]);
 void boss_shake_offset(s32 *x, s32 *y); /* ScreenShake_GetOffsetX/Y (px) */
 s32 boss_brightness(void);              /* gDisplayMain.unk48: 16 = white .. 0 (master brightness) */
 s32 boss_exc_background(void);          /* Boss_DrawExcBackground index shown (6/7) or -1 */
+const char *boss_model_dir(void);       /* where the converted packages live (boss_set_paths) */
+#ifdef _arch_dreamcast
+/* Screen effects of the boss fights drawn over the 3D arena (boss_screen.c): the BG2 cut-in of the defeat
+ * (Boss_DrawExcBackground: the radial white lines, concentrated_line_01 / 02.bbg) in the translucent list
+ * under the HUD, and the master brightness flash (gDisplayMain.unk48 up to white).  Call in the TR list. */
+void boss_draw_screen_fx(void);
+void boss_screen_fx_release(void);
+#endif
 /* Player model transform in boss arenas (Boss2: gPlayers->unk70 = Boss2_Draw_PlayerOnArena,
  * the player walks on a circle).  Returns 1 and fills trans (fx32 px, world) and
  * rot (3x3 4.12, row-major) when the boss overrides the player draw; 0 otherwise

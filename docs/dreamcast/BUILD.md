@@ -126,6 +126,8 @@ behaves as the release game.
 | `SRDC_MENUTRACE=1` | print every menu scene change and stage exit on the serial console |
 | `SRDC_SPQUOTA=1` | special stages keep the rings at the goal quota |
 | `SRDC_BOSSHP=<n>` | hold the boss's hit points at `n` or below (late phases, mid-fight talks); print boss events |
+| `SRDC_BOSSDEFEAT=<n>` | the final boss (zone 7) is defeated at stage frame `n` (the sky phase's last hit, without playing the fight) |
+| `SRDC_STORYCLEAR=1` | a debug start keeps the real story exit: the menus run, a cleared final boss goes ClearDemo -> Ending -> staff roll instead of the next stage |
 | `SRDC_DEMOLEAD=<n>` | override the attract-demo key lead (frames of keys consumed during the stage start) |
 | `SRDC_SNDTRACE=1` | serial trace of sound effects and music |
 | `SRDC_BGMTEST=<file>` | music event triggers for audio tests |
