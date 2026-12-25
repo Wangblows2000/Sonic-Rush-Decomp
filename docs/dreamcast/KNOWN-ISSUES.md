@@ -1,4 +1,4 @@
-# Dreamcast port — known issues (2026-12-07)
+# Dreamcast port — known issues (2026-12-25)
 
 All results are from the Flycast emulator. Nothing has been verified on real
 Dreamcast hardware.
@@ -31,6 +31,13 @@ Test method and latest results: REGRESSION.md. Building: BUILD.md.
   equivalent post-process and every substitute adds geometry.
 - Records: the totals row has no owner name (the DS takes it from the
   console's user settings).
+- VMU screens: the SEGA / Sonic Team picture during the opening only, the Sonic Rush logo on every screen
+  that is not gameplay, the playing character in a stage (each Battle player's own). In a boss fight the
+  first controller's VMU shows the boss's hit points and the gauge leaves the TV; without a VMU screen it
+  stays there. X in Options shows it on both (useful in emulators that hide the VMU).
+- Y in Options puts the air dash / homing attack on a second press of the jump button (off by default).
+- The save-space notice shows on the title screen only when no VMU has the 17 free blocks.
+- Altitude Limit: the camera shows more above on rocket platforms and more below on parachutes.
 - Battle Play (DS wireless VS) is two players on one Dreamcast (split screen, controller ports A and
   B) plus a native Vs CPU mode; see BATTLE-PLAY.md (its "Known gaps" list the CPU's limits).
 
@@ -45,16 +52,5 @@ Test method and latest results: REGRESSION.md. Building: BUILD.md.
   until time over (same as the DS code).
 - Test-only discs (debug start files) continue to Sonic's next stage after
   any boss clear; normal play is not affected.
-- Open from the issue lists (2026-12-07):
-  - 2D/3D layer changes at the character select, Huge Crisis and Mirage Road (Battle Play is right).
-  - Sol and Chaos Emerald colours in the emerald scenes; the boss gauge flash (the port toggles the
-    palette rows as the DS code does).
-  - Final boss: the crash after the win and the Sonic-to-Blaze flash were not reproduced (the forced
-    defeat runs to the staff roll in Flycast); Blaze's right wall in the final arena; the fly-off after
-    a restart in Blaze's boss.
-  - Boss-stage badnik palettes for Blaze and the Extra-zone boss palettes.
-  - The Battle divider stays 32 px: the PVR clips in 32-px tiles, so two equal views need it.
-  - VMU LCD pictures are generated from the game art, not the community icon set.
-- The save-space notice shows on the title screen after the boot-time save is made; it does not ask
-  first.
+- The Battle divider stays 32 px: the PVR clips in 32-px tiles, so two equal views need it.
 - Boss hurt-blink and flash palettes are kept as state only (no palette swap).

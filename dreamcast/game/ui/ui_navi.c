@@ -32,6 +32,8 @@
 
 static s32 s_boss_health;     /* gBossStatus.unk8 */
 void ui_set_boss_health(s32 health) { s_boss_health = health; }
+static int s_gauge_shown = 1;   /* 0: the gauge is on the VMU's screen (main.c stage_lcd) */
+void ui_set_boss_gauge_shown(int on) { s_gauge_shown = on; }
 
 static int navi_chara(void) { return G.character == 1 ? 1 : 0; }   /* data_0207b8a4 = gGameState.unk0 */
 static int boss_stage(void) { return !UI_NORMAL_STAGE() && !(W.zone == 8 && W.act == 2); }
@@ -616,7 +618,7 @@ void ui_navi_draw(void) {
     g_ui_screen = 1;   /* composed in from the sub screen */
     if (s_nb.active) {
         float pw = (float)(g[2] - g[0]), ph = (float)(g[3] - g[1]);
-        ui_space_set(UI_SP_NAVI_B, x1 - pw * k, y1 - ph * k, g[0], g[1], (float)k);
+        ui_space_set(UI_SP_NAVI_B, x1 - pw * k, s_gauge_shown ? y1 - ph * k : 2000.0f /* off the screen */, g[0], g[1], (float)k);
         navib_run();
         /* the BOSS box of <c>_b_b.bbg (sub BG2): behind the sprites, so emitted last */
         ui_emit_image(UI_RES_NAVI, 0, UI_SP_NAVI_B, g[0], g[1], -1e9f, -1e9f, 1e9f, 1e9f, 0xffffffff);

@@ -419,6 +419,7 @@ typedef struct ExDrawItem {
     int has_vis;
 } ExDrawItem;
 void ex_draw_reset(void);
+void ex_draw_forget(const BossModel *m);
 void ex_draw_model(BossModel *m, int offaxis, const float fr[4]); /* Model_Draw: pose + queue */
 void ex_draw_trail(const ExObj *p);                               /* ExtraBossObj_Draw_PlayerTrail */
 void ex_camera(int slot, dcm_camera_t *out);

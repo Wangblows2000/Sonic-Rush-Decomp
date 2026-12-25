@@ -870,6 +870,9 @@ static void ExtraAct_ReleaseAssets(void) {
     Model_Release(&G->model_b58);
     mn_res_free(G->res);
     G->res = NULL;
+    /* this frame's draw lists point at what was just freed */
+    s_ndraw = 0;
+    mn_quads_reset();
 }
 
 static void ExtraAct_Main(void) {

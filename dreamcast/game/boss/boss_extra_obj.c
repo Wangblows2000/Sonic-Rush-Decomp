@@ -102,6 +102,7 @@ static void ex_obj_reap_all(void) {
 static void ex_model_free(BossModel *m) {
     if (m == NULL)
         return;
+    ex_draw_forget(m);
     boss_model_release(m);   /* Model_Release */
     free(m);                 /* Heap_Free */
 }

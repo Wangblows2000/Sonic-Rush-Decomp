@@ -28,28 +28,59 @@ void save_set_icon(const uint16_t pal[16], const uint8_t data[512]) {
     s_have_icon = 1;
 }
 
-/* VMU screens (the pictures the menus converter makes from the game's own title / character art): shown on
- * every VMU that has an LCD (both controllers' VMUs), re-sent when the picture changes */
-static uint32_t s_lcd[SAVE_LCD_FRAMES][48];   /* 4-byte aligned for vmu_draw_lcd_rotated */
-static int s_have_lcd, s_lcd_cur = -2;
+/* VMU screens: each controller port has its own picture, on every VMU with an LCD in that controller */
+#include "vmu_pics.h"
+static int s_lcd_want[4] = { -2, -2, -2, -2 };                 /* -2: nothing asked for yet */
+static struct { maple_device_t *dev; int frame; } s_lcd_on[4][2];
 
-void save_set_lcd(const uint8_t frames[SAVE_LCD_FRAMES][192]) {
-    memcpy(s_lcd, frames, sizeof(s_lcd));
-    s_have_lcd = 1;
+static maple_device_t *lcd_dev(int port, int slot) {
+    maple_device_t *d = maple_enum_dev(port, slot + 1);
+    return d && d->valid && (d->info.functions & MAPLE_FUNC_LCD) ? d : NULL;
 }
 
-void save_lcd_show(int frame) {
-    static const uint32_t blank[48];
-    maple_device_t *d;
-    int i, ok;
-    if (!s_have_lcd || frame == s_lcd_cur || frame >= SAVE_LCD_FRAMES)
+void save_lcd_show(int port, int frame) {
+    int p;
+    if (frame >= SAVE_LCD_FRAMES)
         return;
-    ok = 1;
-    for (i = 0; i < 8 && (d = maple_enum_type(i, MAPLE_FUNC_LCD)) != NULL; i++)
-        if (vmu_draw_lcd_rotated(d, frame < 0 ? blank : s_lcd[frame]) != MAPLE_EOK)
-            ok = 0;   /* busy: the next call sends it again */
-    if (ok)
-        s_lcd_cur = frame;
+    for (p = 0; p < 4; p++)
+        if (port < 0 || p == port)
+            s_lcd_want[p] = frame;
+}
+
+void save_lcd_poll(void) {
+    static const uint32_t blank[48];
+    static int wait;
+    int p, k;
+    if (wait > 0) {
+        wait--;
+        return;
+    }
+    for (p = 0; p < 4; p++)
+        for (k = 0; k < 2; k++) {
+            maple_device_t *d = lcd_dev(p, k);
+            if (d == NULL) {
+                s_lcd_on[p][k].dev = NULL;
+                continue;
+            }
+            if (s_lcd_want[p] == -2 || (s_lcd_on[p][k].dev == d && s_lcd_on[p][k].frame == s_lcd_want[p]))
+                continue;
+            if (vmu_draw_lcd_rotated(d, s_lcd_want[p] < 0 ? blank : k_lcd[s_lcd_want[p]]) == MAPLE_EOK) {
+                s_lcd_on[p][k].dev = d;
+                s_lcd_on[p][k].frame = s_lcd_want[p];
+                wait = 1;
+            } else
+                wait = 60;   /* busy or gone: again in a second */
+            return;          /* one a frame */
+        }
+}
+
+int save_lcd_present(int port) { return port >= 0 && port < 4 && (lcd_dev(port, 0) != NULL || lcd_dev(port, 1) != NULL); }
+
+int save_lcd_boss(int hp, int max) {
+    if ((max != 6 && max != 8) || hp < 0 || hp > max || !save_lcd_present(0))
+        return 0;
+    save_lcd_show(0, (max == 6 ? SAVE_LCD_BOSS_EASY : SAVE_LCD_BOSS_NORMAL) + hp);
+    return 1;
 }
 
 /* space check: the save file is 17 VMU blocks. state 0 = no new file was needed (it exists), 1 = the file

@@ -92,9 +92,9 @@ static void pause_create(int alt, int vs) {
         G.stage_new = (u8)(g_ui_hooks.stage_new(g_ui_hooks.ctx) != 0);
     if (vs)
         G.stage_new = 0;
-    /* native entries: CONTINUE, RESTART (not over the extra boss / special stage), GO BACK */
+    /* native entries: CONTINUE, RESTART (not in a special stage), GO BACK */
     w->ent[w->n_ent++] = PE_RESUME;
-    if (!alt && !s_extra_pause)
+    if (!alt)
         w->ent[w->n_ent++] = PE_RESTART;
     /* port deviation (issue #10): GO BACK is offered on new stages too (the DS hides it while
      * StoryProgress_IsStageNew); the quit path is the same PauseMenu_QuitToMap */
@@ -269,6 +269,10 @@ static void PauseMenu_Main_Quit(PauseWork *w) {
     if (BrightnessFade_IsDone()) {
         int restart = w->result == 2;
         PauseMenu_Destroy();
+        if (restart && s_extra_pause) {
+            s_extra_pause = 3;
+            return;
+        }
         if (restart) {
             /* native: the act again from its start (main.c loads the stage again; lives are kept) */
             ui_request_exit(UI_EXIT_RESTART);
@@ -294,8 +298,8 @@ static void PauseMenu_Main_Quit(PauseWork *w) {
 /* The pause menu over the Extra boss (ExtraBoss_State_Battle: START -> PauseMenu_Create(0)).
  * The boss runs outside a stage, so main.c drives the menu itself: ui_extra_pause_open() the
  * frame after boss_extra_paused() became 1, then ui_extra_pause_frame() every frame with
- * ui_draw_tr() in the TR list, until it returns 1 (CONTINUE / START / B: boss_extra_resume) or
- * 2 (GO BACK, after the fade: the original shuts the boss down and goes to the player select).
+ * ui_draw_tr() in the TR list, until it returns 1 (CONTINUE / START / B: boss_extra_resume), 3 (RESTART,
+ * native: the fight from its start) or 2 (GO BACK, after the fade: the original shuts the boss down and goes to the player select).
  * The entries show only when the extra story was cleared before (StoryProgress_IsStageNew, as
  * on the DS: the first attempt has no GO BACK). */
 void ui_extra_pause_open(void) {
@@ -317,9 +321,10 @@ int ui_extra_pause_frame(const InputState *in) {
     if (s_pause.active)
         PauseMenu_Main(in);
     BrightnessFade_Main();
-    if (s_extra_pause == 2) {
+    if (s_extra_pause == 2 || s_extra_pause == 3) {
+        int r = s_extra_pause;
         s_extra_pause = 0;
-        return 2;
+        return r;
     }
     if (!s_pause.active) {
         s_extra_pause = 0;

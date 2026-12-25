@@ -38,6 +38,7 @@
 
 #include <stdint.h>
 #include "../engine/input.h"
+#include "../model/model.h"
 
 enum { BOSS_EXTRA_RUNNING = 0, BOSS_EXTRA_CLEARED = 1, BOSS_EXTRA_FAILED = 2 };
 
@@ -90,8 +91,11 @@ void boss_extra_draw(int list);
 void boss_extra_shutdown(void);
 void boss_extra_result(BossExtraResult *r);
 void boss_extra_start_battle(void);  /* StageTitleCard_State_StartStage -> ExtraBoss_StartBattle */
+/* while the title card is up (g_boss_extra_hooks.title_card): the close-up of the round's player */
+void boss_extra_draw_card_player(int list, const dcm_camera_t *cam, const dcm_mtx_t *mdl, const dcm_lights_t *lights);
 int boss_extra_paused(void);
 void boss_extra_resume(void);
+void boss_extra_debug_defeat(void);   /* test builds */
 int boss_extra_character(void);      /* gExtraBossWork->unk3C: 0 Super Sonic, 1 Burning Blaze */
 int boss_extra_round(void);          /* gExtraBossWork->unk40 */
 int boss_extra_rings(void);          /* gExtraBossWork->unk4C */

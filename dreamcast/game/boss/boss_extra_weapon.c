@@ -1181,3 +1181,4 @@ const char *ex_weapon_state_name(ExFn fn) {
 #undef N
     return NULL;
 }
+void ex_debug_defeat_weapon(ExObj *o) { ExtraBoss_GetWork()->unk308 = 0; ExtraBoss_WeaponBoss_Action_Defeat(o); }   /* test builds */

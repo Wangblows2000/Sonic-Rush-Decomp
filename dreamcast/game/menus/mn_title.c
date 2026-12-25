@@ -403,12 +403,12 @@ static void TitleScreen_State_StartPressed(void);
 static TitleScreenWork *TitleScreen_Create(void) {
     TitleScreenWork *w = (TitleScreenWork *)Task_Create(TitleScreen_State_Init, TitleScreen_Destructor, 0, 0x1000, 0,
                                                         sizeof(TitleScreenWork))->work;
+    save_lcd_show(-1, SAVE_LCD_LOGO);   /* the VMU screens: the opening is over */
     w->timer = 0;
     return w;
 }
 
 void TitleScreen_Start(void) {
-    save_lcd_show(SAVE_LCD_LOGO);   /* the VMU screens */
     if (BRIGHT_MAIN != 0x10 && BRIGHT_MAIN != -0x10) {
         BRIGHT_MAIN = -0x10;
         BRIGHT_SUB = -0x10;
@@ -456,8 +456,8 @@ static void title_draw(MnSpr *s, u32 *a, u32 anim, BOOL loop) {
     AnimatorSprite_Draw(s);
 }
 
-/* native VMU space notice (save_space_info): the save file takes 17 blocks; shown over the title screen
- * when this boot had to create it (how much room the card has) or could not (nothing was written). */
+/* native VMU space notice (save_space_info): over the title screen, only when the card has no room for the
+ * save file (17 blocks) and nothing can be saved. */
 static void title_save_notice(s32 timer) {
     static u8 m[4][256 * 8];
     static int n[4], built, nl, state, freeb;
@@ -466,17 +466,17 @@ static void title_save_notice(s32 timer) {
     if (!built) {
         built = 1;
         state = save_space_info(&need, &freeb);
-        if (state == 0)
+        if (state != 2)
             return;
-        snprintf(line[0], sizeof line[0], state == 1 ? "SAVE DATA USES %d BLOCKS" : "SAVE DATA NEEDS %d BLOCKS", need);
-        snprintf(line[1], sizeof line[1], state == 1 ? "VMU HAS %d FREE" : "VMU HAS ONLY %d FREE", freeb);
-        snprintf(line[2], sizeof line[2], state == 1 ? "ENOUGH SPACE" : "NOT ENOUGH SPACE");
-        snprintf(line[3], sizeof line[3], state == 1 ? "" : "PLAYING WITHOUT SAVING");
-        nl = state == 1 ? 3 : 4;
+        snprintf(line[0], sizeof line[0], "SAVE DATA NEEDS %d BLOCKS", need);
+        snprintf(line[1], sizeof line[1], "VMU HAS ONLY %d FREE", freeb);
+        snprintf(line[2], sizeof line[2], "NOT ENOUGH SPACE");
+        snprintf(line[3], sizeof line[3], "PLAYING WITHOUT SAVING");
+        nl = 4;
         for (i = 0; i < nl; i++)
             n[i] = menus_text_mask(line[i], m[i], 256, 8);
     }
-    if (state == 0 || timer < 0x44 || timer > 0x44 + 600)
+    if (state != 2 || timer < 0x44 || timer > 0x44 + 600)
         return;
     for (i = 0; i < nl; i++)
         for (y = 0; y < 8; y++)
@@ -487,7 +487,7 @@ static void title_save_notice(s32 timer) {
                 while (e + 1 < n[i] && m[i][y * 256 + e + 1])
                     e++;
                 mn_emit_flat(0, 0, (float)(128 - n[i] / 2 + x), (float)(5 + i * 11 + y), (float)(e - x + 1), 1,
-                             state == 2 && i != 1 ? 0xffff6060u : 0xffffffffu);
+                             i != 1 ? 0xffff6060u : 0xffffffffu);
                 x = e;
             }
     /* OAM order: the first emitted is in front, so the backing goes last */

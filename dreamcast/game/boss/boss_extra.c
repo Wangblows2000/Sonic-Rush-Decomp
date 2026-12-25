@@ -584,6 +584,7 @@ static void ex_title_card_main(void) {
 }
 static void StageTitleCard_CreateExtraBoss(void) {
     if (g_boss_extra_hooks.title_card != NULL) {
+        g_ex.bright_main = 0;   /* the card brings its own brightness */
         g_boss_extra_hooks.title_card(g_boss_extra_hooks.ctx, gExtraBossWork->unk3C);
         return;
     }
@@ -1027,9 +1028,38 @@ void boss_extra_start_battle(void) {
     if (gExtraBossWork != NULL && gExtraBossWork->unk8->fn == ExtraBoss_Main)
         ExtraBoss_StartBattle();
 }
+/* the title card's close-up: the player's model (work + 0x64 holds a copy of it on the DS) in the card's view */
+void boss_extra_draw_card_player(int list, const dcm_camera_t *cam, const dcm_mtx_t *mdl, const dcm_lights_t *lights) {
+    ExObj *o = gExtraBossWork != NULL ? ExtraBoss_GetPlayer() : NULL;
+    BossModel *m = o != NULL ? (BossModel *)o->unk84 : NULL;
+    dcm_draw_opts_t opt;
+    if (m == NULL || m->res == NULL || !m->res->loaded || gExtraBossWork->unk8->fn != ExtraBoss_Main)
+        return;
+    if (list == 0) {   /* PVR_LIST_OP_POLY: the first list of the frame */
+        Model_Animate(m);
+        boss_model_pose(m, NULL);
+    }
+    memset(&opt, 0, sizeof(opt));
+    opt.list = list;
+    opt.pt_list = 4;   /* PVR_LIST_PT_POLY */
+    opt.alpha_scale = 255;
+    dcm_draw_ex(&m->res->mdl, m->palette, mdl, cam, NULL, lights, &opt, boss_model_matstates(m));
+}
 int boss_extra_paused(void) { return g_ex.paused; }
 void boss_extra_resume(void) { g_ex.paused = 0; }
 int boss_extra_character(void) { return gExtraBossWork ? gExtraBossWork->unk3C : 0; }
 int boss_extra_round(void) { return gExtraBossWork ? gExtraBossWork->unk40 : s_result.round; }
 int boss_extra_rings(void) { return gExtraBossWork ? gExtraBossWork->unk4C : s_result.rings; }
 int32_t boss_extra_time(void) { return gExtraBossWork ? gExtraBossWork->unk44 : s_result.time; }
+/* test builds (SRDC_BOSSDEFEAT): the round's boss is beaten now (spawned first in the scrolling round) */
+void ex_debug_defeat_hand(ExObj *o);
+void ex_debug_defeat_weapon(ExObj *o);
+void boss_extra_debug_defeat(void) {
+    s32 ph = ex_phase();
+    if (ph == BOSSEX_PHASE_SCROLL)
+        ExtraBoss_SpawnBoss();
+    else if (ph == BOSSEX_PHASE_WEAPON)
+        ex_debug_defeat_weapon(gExtraBossPlayerManager->unk8[0]);
+    else if (ph == BOSSEX_PHASE_HAND)
+        ex_debug_defeat_hand(gExtraBossPlayerManager->unk8[0]);
+}

@@ -116,21 +116,18 @@ int boss_res_load_model(BossModelRes *r, const char *file) {
     snprintf(path, sizeof(path), "%s/%s", s_model_dir, file);
     if (g_boss_game.unk0 == 1) {
         /* Blaze: <name>_p1.dcm holds the palettes Boss_LoadModelPalettes loads for gGameState.unk0 = 1
-         * (bossdata.py BOSS_PALETTE_MODELS); the packages whose Blaze palettes are the Sonic ones have none */
+         * (bossdata.py BOSS_PALETTE_MODELS); the packages whose Blaze palettes are the Sonic ones have none.
+         * Through slurp: on the disc the models are in the pack, where fopen does not find them */
         char alt[192];
         size_t len = strlen(path);
-        FILE *f;
         if (len > 4 && !strcmp(path + len - 4, ".dcm") && len + 3 < sizeof(alt)) {
             memcpy(alt, path, len - 4);
             strcpy(alt + len - 4, "_p1.dcm");
-            f = fopen(alt, "rb");
-            if (f != NULL) {
-                fclose(f);
-                strcpy(path, alt);
-            }
+            r->bytes = slurp(alt, &n);
         }
     }
-    r->bytes = slurp(path, &n);
+    if (r->bytes == NULL)
+        r->bytes = slurp(path, &n);
     if (r->bytes == NULL) {
         boss_log("missing", 0, 0);
         printf("boss: cannot load %s\n", path);

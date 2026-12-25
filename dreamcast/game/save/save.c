@@ -53,8 +53,10 @@ void save_set_icon(const uint16_t pal[16], const uint8_t data[512]) {
     (void)data;
 }
 void save_vmu_install(void) {}
-void save_set_lcd(const uint8_t frames[SAVE_LCD_FRAMES][192]) { (void)frames; }
-void save_lcd_show(int frame) { (void)frame; }
+void save_lcd_show(int port, int frame) { (void)port; (void)frame; }
+void save_lcd_poll(void) {}
+int save_lcd_present(int port) { (void)port; return 0; }
+int save_lcd_boss(int hp, int max) { (void)hp; (void)max; return 0; }
 int save_space_info(int *needed, int *free_blocks) {
     if (needed)
         *needed = 17;

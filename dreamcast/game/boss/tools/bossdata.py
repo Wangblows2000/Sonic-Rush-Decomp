@@ -737,6 +737,10 @@ def write_boss_palette_models(extract, models_dir, rom_read):
                     nm = cstr(u32(names_addr + 4 * i))
                     raw = maybe_decompress(files[idxs[i]][1])
                     off = tex["palettes"][nm]["offset"]
+                    # the slot ends where the next palette starts (a 16-byte slot gets a 32-byte file: the rest
+                    # must not spill into the neighbour, nor past the end)
+                    nxt = min([p["offset"] for p in tex["palettes"].values() if p["offset"] > off] + [len(pdata)])
+                    raw = raw[:nxt - off]
                     pdata[off:off + len(raw)] = raw
             res[k] = bytes(pdata)
         if res[1] == bytes(tex["palette_data"]):
@@ -755,9 +759,10 @@ def write_boss_palette_models(extract, models_dir, rom_read):
 
 
 def write_defeat_bg(extract, models_dir):
-    """boss_cl_01.dct / boss_cl_02.dct: concentrated_line_01 / 02.bbg (Boss_DrawExcBackground 6 / 7, the radial
-    lines of the defeat sequences, identical in every zone's act archive) as DCTX ARGB4444 textures, 256 x 192
-    in 256 x 256 (boss_screen.c).  Palette index 0 is transparent."""
+    """boss_cl.dct: concentrated_line_01.bbg (Boss_DrawExcBackground 6, the radial lines of the defeat
+    sequences, identical in every zone's act archive) as a DCTX VQ ARGB4444 texture, 256 x 192 in 256 x 256
+    (18 KB: an uncompressed pair took 256 KB and did not fit beside some bosses).  concentrated_line_02.bbg
+    (7) is its mirror image, checked here (boss_screen.c draws it mirrored).  Palette index 0 is transparent."""
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, os.path.join(here, ".."))
     sys.path.insert(0, os.path.join(here, "../../ui/tools"))
@@ -766,7 +771,7 @@ def write_defeat_bg(extract, models_dir):
     import uibg
     from nds_archive import open_narc, maybe_decompress
     files = dict(open_narc(os.path.join(extract, "files", "narc", "z13_act_lz7.narc")).files)
-    out = []
+    pics = []
     for n in (1, 2):
         bbg = maybe_decompress(files["concentrated_line_0%d.bbg" % n])
         # the char / screen data of the file: screen entries index VRAM tiles from the char base
@@ -777,21 +782,31 @@ def write_defeat_bg(extract, models_dir):
         base = min(e & 0x3FF for e in ents)
         b, W, H, px, pal = uibg.bbg_load(bbg, base)
         assert (W, H) == (256, 192), (W, H)
-        tex = bytearray(256 * 256 * 2)
+        rows = [[0] * 256 for _ in range(256)]
         for y in range(H):
             for x in range(W):
                 i = px[y * W + x]
-                if not i:
-                    continue
-                c = pal[i]
-                r, g, bl = c & 31, (c >> 5) & 31, (c >> 10) & 31
-                v = 0xF000 | (r >> 1) << 8 | (g >> 1) << 4 | (bl >> 1)
-                struct.pack_into("<H", tex, (y * 256 + x) * 2, v)
-        fn = "boss_cl_0%d.dct" % n
-        with open(os.path.join(models_dir, fn), "wb") as f:
-            f.write(struct.pack("<4sHHHH", b"DCTX", 256, 256, 2, 0) + bytes(tex))
-        out.append(fn)
-        print("defeat BG %s: tile base %d, %d opaque pixels" % (fn, base, sum(1 for v in px if v)))
+                if i:
+                    c = pal[i]
+                    r, g, bl = c & 31, (c >> 5) & 31, (c >> 10) & 31
+                    rows[y][x] = 0xF000 | (r >> 1) << 8 | (g >> 1) << 4 | (bl >> 1)
+        pics.append(rows)
+    assert all(p[::-1] == q for p, q in zip(*pics)), "concentrated_line_02 is not the mirror image of 01"
+    rows, book, index = pics[0], {}, bytearray(128 * 128)
+
+    def twiddle(v):
+        return sum(((v >> k) & 1) << (2 * k) for k in range(8))
+    for y in range(128):
+        for x in range(128):
+            blk = tuple(rows[2 * y + j][2 * x + i] for i in (0, 1) for j in (0, 1))
+            index[twiddle(y) | twiddle(x) << 1] = book.setdefault(blk, len(book))
+    assert len(book) <= 256, len(book)
+    codes = b"".join(struct.pack("<4H", *k) for k in book).ljust(2048, b"\0")
+    fn = "boss_cl.dct"
+    with open(os.path.join(models_dir, fn), "wb") as f:
+        f.write(struct.pack("<4sHHHH", b"DCTX", 256, 256, 3, 0) + codes + bytes(index))
+    print("defeat BG %s: %d VQ codes" % (fn, len(book)))
+    out = [fn]
     return out
 
 

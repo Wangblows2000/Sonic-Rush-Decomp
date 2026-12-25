@@ -667,11 +667,6 @@ void NaviM_ResetPending(void) {
     gNaviMSavedStep = gGameState.unkE;
 }
 
-/* NaviM_AdvanceSpriteAnim: run an animation dt frames ahead */
-static void NaviM_AdvanceSpriteAnim(MnSpr *a, s16 dt) {
-    while (dt-- > 0 && !(a->flags & SPR_ENDED))
-        AnimatorSprite_ProcessAnimation(a, 0, 0);
-}
 
 static void NaviM_Draw(MnSpr *s) {
     AnimatorSprite_Draw(s);
@@ -854,14 +849,32 @@ void NaviM_Create(void) {
     NaviM_InitSprite(&w->sprX, anim);
     for (i = 13; i <= 23; i++)
         NaviM_InitSprite(&w->spr[i], (u16)(i + sel));
+    {   /* OBJ palette rows 5..7: the three frames of the palette animation 59 (Sonic) / 61 (Blaze) of
+         * data_02077888, three colours each; data_02077910: emeralds 0..2 row 5, 3..5 row 6, 6 row 7 */
+        static const u8 row[7] = {0, 0, 0, 1, 1, 1, 2};
+        MnSpr pal;
+        int f, img[3] = {0, 0, 0};
+        AnimatorSprite_Init(&pal, gNaviMSprite, w->unk4 == 0 ? 59 : 61, 0x40000, 1);
+        for (f = 0; f < 3; f++) {
+            AnimatorSprite_ProcessAnimation(&pal, 0, 0);
+            AnimatorSprite_CurImage(&pal, &img[f]);
+        }
+        for (f = 0; f < 7; f++)
+            w->spr[15 + f].pal_image = (u16)img[row[f]];
+    }
     if (gNaviMNewEmeraldMask != 0) {
-        /* the sparkle (data_0207788c) is started k*16-1 frames in for emerald k */
-        s16 k;
-        for (k = 0; k < 7; k++)
+        /* row 8: frame k of the palette animation 58 / 60 (data_0207788c), the new emerald's colour, for
+         * the emerald that appears and its sparkle */
+        MnSpr pal;
+        int k, img = 0;
+        AnimatorSprite_Init(&pal, gNaviMSprite, w->unk4 == 0 ? 58 : 60, 0x40000, 1);
+        for (k = 0; k < 7; k++) {
+            AnimatorSprite_ProcessAnimation(&pal, 0, 0);
+            AnimatorSprite_CurImage(&pal, &img);
             if (gNaviMNewEmeraldMask & (1 << k))
                 break;
-        if (k != 0)
-            NaviM_AdvanceSpriteAnim(&w->spr[23], (s16)(k * 16 - 1));
+        }
+        w->spr[22].pal_image = w->spr[23].pal_image = (u16)img;
     }
     w->task8 = Task_Create(NaviMPartA_Main, NULL, 0, 0x4000, 0, sizeof(NaviMPartA));
     a = (NaviMPartA *)w->task8->work;
@@ -931,6 +944,7 @@ BOOL NaviM_IsCounting(void) {
  * Scale 1.5 keeps the original pixels square at an integer-friendly size next
  * to the 2.5x map. */
 #define NV_SCALE 1.5f
+int g_navi_panel_hidden;   /* the map pause menu covers the panel's place */
 void mn_navi_compose(void) { mn_navi_compose_ex(0); }
 /* actsel: the act select (ZoneActSelect) fills the frame with the zone tabs across the top, the
  * act rows and the back button at the bottom right: the NaviM panel goes to the free strip under
@@ -942,7 +956,7 @@ void mn_navi_compose(void) { mn_navi_compose_ex(0); }
  * the act-select frame takes it larger. */
 void mn_navi_compose_ex(int actsel) {
     NaviMsgWork *w = gNaviMsgTask ? NMW : NULL;
-    if (gNaviMTask) {
+    if (gNaviMTask && !g_navi_panel_hidden) {
         /* the NaviM panel: its piece of the frame BG with the counters and emerald slots */
         if (actsel)
             mn_comp_add(1, 16, 72, 128, 128, 20, 406, 1.25f, (1 << 0) | (1 << 1) | (1 << 3), 0);

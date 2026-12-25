@@ -1485,3 +1485,4 @@ const char *ex_hand_state_name(ExFn fn) {
 #undef N
     return NULL;
 }
+void ex_debug_defeat_hand(ExObj *o) { ExtraBoss_GetWork()->unk308 = 0; ExtraBoss_HandBoss_Action_Defeat(o); }   /* test builds */

@@ -388,6 +388,7 @@ struct Obj {
     u32 shapes;
     u8 mreps;           /* the model drawn mreps times (0 = once), each mrep_dy lower (CranePartEE_Draw) */
     s32 mrep_dy;
+    u8 mat_set, mat_id, mat_alpha;   /* NNS_G3dMdlSetMdlAlpha of one material (Magnet_State_Main) */
     /* objdata v4: a 3D BAC (StageObj_Load3dBAC), drawn by obj_draw.c as a quad in the 3D
      * layer at x / y with the depth z (Model_DrawSprite3D, deviations 23 / 39) */
     u8 bac3d;           /* 3D BAC (obj_draw.c): 1 = this BAC drawn as a 3D sprite, 2 = the 3D BAC loaded next to

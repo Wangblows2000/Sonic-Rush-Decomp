@@ -44,7 +44,7 @@ typedef struct SaveData {
     uint32_t unk68[7][3];      /* +0x068 Blaze best score per zone/act */
     /* data_022c473c: time attack */
     uint8_t unkBC[7][3];       /* +0x0BC per stage: bit r = record r set by Blaze */
-    uint8_t padD1;
+    uint8_t padD1;             /* +0x0D1 unused on the DS; Dreamcast settings: SAVE_OPT_* */
     uint16_t unkD2[7][3][5];   /* +0x0D2 time records (frames, 0xffff = none) */
     uint8_t unk1A4[2][2];      /* +0x1A4 zones 7/8 flags */
     uint16_t unk1A8[2][2][5];  /* +0x1A8 zones 7/8 time records */
@@ -144,12 +144,22 @@ void save_set_signature(const uint8_t sig[12]);
 /* VMU icon: 16 ARGB4444 colours + 32x32 4 bpp (512 bytes), from menudata.bin */
 void save_set_icon(const uint16_t pal[16], const uint8_t data[512]);
 
-/* VMU LCD pictures (48x32, 1 bpp, 6 bytes a row, MSB = leftmost, 1 = dark; from menudata.bin) and the
- * one shown on every VMU screen (-1 = clear). Host builds: no-ops. */
-#define SAVE_LCD_FRAMES 4
-enum { SAVE_LCD_SEGA, SAVE_LCD_LOGO, SAVE_LCD_SONIC, SAVE_LCD_BLAZE };
-void save_set_lcd(const uint8_t frames[SAVE_LCD_FRAMES][192]);
-void save_lcd_show(int frame);
+/* gSaveData.padD1 */
+enum {
+    SAVE_OPT_JUMP_DASH = 1,     /* air dash / homing / hover on the jump button, its tricks on boost */
+    SAVE_OPT_GAUGE_SCREEN = 2   /* the boss gauge stays on the TV although a VMU shows it */
+};
+
+/* VMU LCD pictures (save/vmu, vmu_pics.h; 48x32, 1 bpp): one per controller port. Host builds: no-ops.
+ * save_lcd_show: port 0..3, -1 = every port; frame -1 = clear. save_lcd_poll: once a frame, sends what is
+ * not on a screen yet (a VMU plugged in later, a busy bus). */
+enum { SAVE_LCD_SEGA, SAVE_LCD_LOGO, SAVE_LCD_SONIC, SAVE_LCD_BLAZE, SAVE_LCD_BOSS_EASY,
+       SAVE_LCD_BOSS_NORMAL = SAVE_LCD_BOSS_EASY + 7, SAVE_LCD_FRAMES = SAVE_LCD_BOSS_NORMAL + 9 };
+void save_lcd_show(int port, int frame);
+void save_lcd_poll(void);
+int save_lcd_present(int port);
+/* the boss's hit points on port 0's VMU (6- or 8-point gauge); 1 = shown there */
+int save_lcd_boss(int hp, int max);
 
 /* backend (save_vmu.c on KOS; test/ provides a host file backend) */
 typedef struct {

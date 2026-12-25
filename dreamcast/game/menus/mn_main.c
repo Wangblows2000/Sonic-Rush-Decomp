@@ -53,8 +53,6 @@ int menus_init(void) {
     if (g_mn_data.ok) {
         save_set_signature(g_mn_data.save_sig);
         save_set_icon(g_mn_data.vmu_pal, g_mn_data.vmu_icon);
-        if (g_mn_data.has_lcd)
-            save_set_lcd(g_mn_data.vmu_lcd);
     }
     /* Game_StartupSaveDataOnBoot */
     save_load();
@@ -92,7 +90,7 @@ int menus_init(void) {
     Pad_Reset(&gPad2, NULL, NULL);
     BRIGHT_MAIN = BRIGHT_SUB = -16;
     mn_display_reset();
-    save_lcd_show(SAVE_LCD_SEGA);
+    save_lcd_show(-1, SAVE_LCD_SEGA);
     SegaLogo_Start();
     return ok ? 0 : -1;
 }
@@ -201,9 +199,11 @@ MenuRequest menus_stage_exit(MenuExit how, uint32_t score, int lives, int emeral
     Task_DestroyAll();
     mn_display_reset();
     mn_bgm_forget();   /* the stage ran its own music (the DS overlay change: SysSound_Release) */
-    gGameState.score = score;
-    gGameState.lives = (u8)(lives < 0 ? 0 : lives > 99 ? 99 : lives);
-    gGameState.unk28 = (u16)emeralds;
+    if (how != MENU_EXIT_DEMO_END && how != MENU_EXIT_DEMO_TIMEOUT) {   /* a demo leaves the story's numbers alone */
+        gGameState.score = score;
+        gGameState.lives = (u8)(lives < 0 ? 0 : lives > 99 ? 99 : lives);
+        gGameState.unk28 = (u16)emeralds;
+    }
     switch (how) {
     case MENU_EXIT_CLEARED:
         if (gGameState.unk10 == MENU_MODE_TIME_ATTACK) {

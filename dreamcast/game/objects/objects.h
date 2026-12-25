@@ -230,6 +230,7 @@ typedef struct ObjModelView {
                               frustum (data_022c4ef4) centred on the object, else orthographic */
     int reps;              /* draw the model reps times (>= 1) ... */
     s32 rep_dy;            /* ... each one rep_dy (24.8) lower than the one before (CranePartEE) */
+    int mat, mat_alpha;    /* NNS_G3dMdlSetMdlAlpha(material mat, 0..31); mat -1 = none */
 } ObjModelView;
 /* objdata v4: objects with a model view keep drawing their 2D sprite as a
  * stand-in (default 1).  Call objects_set_model_sprites(0) once the
@@ -312,5 +313,5 @@ s32 objects_player_box_cy(const DcPlayer *a, const DcPlayer *b);
 /* the position of the object whose task is running (0: none, e.g. the player's own code) */
 int objects_current_pos(s32 *x, s32 *y);
 /* (DC) the player rides a rising Altitude Limit gimmick (Saucer, Parachute): frame it low */
-int obj_player_rising_ride(const DcPlayer *p);
+s32 obj_player_ride_bias(const DcPlayer *p);   /* (DC) Altitude Limit saucer / parachute: px for camera_set_window_bias */
 #endif

@@ -37,20 +37,31 @@ void render_emit_clip(void)
 
 int tex_load(Texture *t, const char *path)
 {
-    file_t f = fs_open(path, O_RDONLY);
-    uint8_t hdr[12];
-    static const int fmts[3] = { PVR_TXRFMT_ARGB1555, PVR_TXRFMT_RGB565, PVR_TXRFMT_ARGB4444 };
-    void *buf;
-    if(f == FILEHND_INVALID) return -1;
-    if(fs_read(f, hdr, 12) != 12 || memcmp(hdr, "DCTX", 4)) { fs_close(f); return -1; }
+    static const int fmts[4] = { PVR_TXRFMT_ARGB1555, PVR_TXRFMT_RGB565, PVR_TXRFMT_ARGB4444,
+                                 PVR_TXRFMT_ARGB4444 | PVR_TXRFMT_VQ_ENABLE };
+    uint8_t *file = NULL, *hdr, *buf;
+    uint32_t n = 0;
+    int k = pak_load(path, (void **)&file, &n);   /* most directories are in the pack */
+    if(k == PAK_MISSING) return -1;
+    if(k != PAK_FOUND) {
+        file_t f = fs_open(path, O_RDONLY);
+        if(f == FILEHND_INVALID) return -1;
+        n = fs_total(f);
+        file = memalign(32, n);
+        if(!file || loading_read(f, file, n) != (ssize_t)n) { free(file); fs_close(f); return -1; }
+        fs_close(f);
+    }
+    hdr = file;
+    if(n < 12 || memcmp(hdr, "DCTX", 4)) { free(file); return -1; }
     t->w = hdr[4] | hdr[5] << 8;
     t->h = hdr[6] | hdr[7] << 8;
-    t->fmt = fmts[(hdr[8] | hdr[9] << 8) % 3];
-    t->bytes = t->w * t->h * 2;
-    t->twiddled = 0;
-    buf = memalign(32, t->bytes);
-    if(!buf || loading_read(f, buf, t->bytes) != (ssize_t)t->bytes) { free(buf); fs_close(f); return -1; }
-    fs_close(f);
+    t->fmt = fmts[(hdr[8] | hdr[9] << 8) & 3];
+    /* 3: VQ (2 KB codebook + one byte per 2 x 2 block, twiddled) */
+    t->twiddled = (t->fmt & PVR_TXRFMT_VQ_ENABLE) != 0;
+    t->bytes = t->twiddled ? 2048 + t->w * t->h / 4 : t->w * t->h * 2;
+    if(n < 12 + (uint32_t)t->bytes || !(buf = memalign(32, t->bytes))) { free(file); return -1; }
+    memcpy(buf, file + 12, t->bytes);   /* (32-byte aligned for the store queues) */
+    free(file);
     t->ptr = pvr_mem_malloc(t->bytes);
     if(!t->ptr) { free(buf); return -1; }
     pvr_txr_load(buf, t->ptr, t->bytes);

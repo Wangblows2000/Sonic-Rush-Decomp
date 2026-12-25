@@ -41,7 +41,7 @@ extern struct { u16 unk0; u32 unk4; u16 unk8; u16 unkA; } boss_gBossStatus;
 #include <math.h>
 
 /* test builds (/cd/debug/frameprof.txt): frame pacing in RAM, summaries at scene changes */
-#define FRAME_BEGIN() do { frameprof_work_end(); render_begin_frame(); frameprof_frame(); } while(0)
+#define FRAME_BEGIN() do { save_lcd_poll(); frameprof_work_end(); render_begin_frame(); frameprof_frame(); } while(0)
 /* test builds (/cd/debug/sweep.txt = frames per act, boss acts twice): every act in story order, the
  * special stage after each act 2 of zone 1, the Extra Zone after zf3, again and again; A pressed
  * every 30 frames in the cutscene / special-stage / Extra loops, 99 lives */
@@ -253,6 +253,7 @@ static void spawn_player(Level *lv)
     sound_obj_reset();
     bgm_bind_player(&g_player);   /* StageJingle / gravity-flip layer (sound/bgm.c) */
     g_is_boss = 0; g_boss_started = 0;
+    g_boss_restart = g_stage_restart = 0;   /* a death the last stage did not live to restart */
     boss_shutdown();
     if(g_dcp_world.act == 2) {
         boss_set_paths("/cd/models", "/cd/boss");
@@ -277,7 +278,7 @@ static void spawn_player(Level *lv)
         /* Player_Create with unk18 & 0x40: rings, shield, tension, water flag, blinking invulnerability */
         g_player.rings = g_ss.rings; g_player.rings_total = g_ss.rings_total; g_player.tension = g_ss.tension;
         g_player.pf |= g_ss.shield;
-        if(g_obj_ok && (g_ss.shield & 0x10000000)) objects_player_restore_barrier(&g_player);   /* Barrier_Create */
+        if(g_obj_ok && (g_ss.shield & 0x30000000)) objects_player_restore_barrier(&g_player);   /* Barrier_Create */
         if(g_ss.water) g_player.pf2 |= 0x8000;
         g_player.pf2 |= 0x200000;
         g_player.invuln = g_player.invuln_len;
@@ -325,7 +326,6 @@ static void boss_stage_restart(Level *lv)
 
 static void load_player_model(void)
 {
-    save_lcd_show(g_chara == 1 ? SAVE_LCD_BLAZE : SAVE_LCD_SONIC);   /* VMU screens: the playing character */
     if(g_model_ok && g_model_chara == g_chara) return;
     g_model_chara = g_chara;
     /* body + ball model of the character, son.dca / son.dcv, Player_SetAnimation tables
@@ -358,7 +358,7 @@ static void place_player_model(s32 x, s32 y, s32 z, dcm_camera_t *cam, dcm_mtx_t
         float tx = x / 256.0f - g_cam_x, ty = -(y / 256.0f - g_cam_y);
         dcm_camera_stage(cam);
         dcm_camera_stage_offaxis(cam, &tx, &ty);
-        dcp_model_matrix(&g_player, tx, ty, 0, mdl);
+        dcp_model_matrix(&g_player, tx, ty, z / 256.0f, mdl);   /* z: the gimmicks that take him into the depth (StageObj_Draw3DEx) */
     }
     dcp_model_lights(&g_player, ghost, lights);
 }
@@ -538,7 +538,7 @@ static void enter_front_end(void)
 {
     frameprof_scene("front end", 0);
     g_frontend = 1;
-    save_lcd_show(SAVE_LCD_LOGO);
+    save_lcd_show(-1, SAVE_LCD_LOGO);
     bgm_stage_end();
     bgm_set_context("sys");
     audio_music_stop();
@@ -638,6 +638,7 @@ static CsNext run_cutscene(CsKind kind, int id, int zone, const char *return_ban
     loading_begin(); audio_load_begin();
     if(cutscene_start(kind, id, g_chara) != 0) { loading_end(); audio_load_end(); printf("cutscene %d/%d: missing data\n", kind, id); return CS_NEXT_NONE; }
     loading_end(); audio_load_end();
+    save_lcd_show(-1, SAVE_LCD_LOGO);   /* VMU screens: a character only while playing */
     printf("cutscene %d/%d start\n", kind, id);
     {
         int pg;
@@ -694,20 +695,85 @@ static void overlay_cutscene_frame(const InputState *in)
     }
 }
 
+/* the attract demo plays a real stage: the story's lives, emeralds and character are put back after it */
+static struct { u8 lives, save_lives[2]; int chara, emeralds; } g_demo_keep;
+static void demo_keep_story(void)
+{
+    g_demo_keep.lives = (u8)g_dcp_world.lives;
+    g_demo_keep.save_lives[0] = g_ui_game.save_lives[0]; g_demo_keep.save_lives[1] = g_ui_game.save_lives[1];
+    g_demo_keep.chara = g_chara; g_demo_keep.emeralds = g_emeralds;
+}
+static void demo_restore_story(void)
+{
+    g_dcp_world.lives = g_demo_keep.lives;
+    g_ui_game.save_lives[0] = g_demo_keep.save_lives[0]; g_ui_game.save_lives[1] = g_demo_keep.save_lives[1];
+    g_chara = g_demo_keep.chara; g_emeralds = g_demo_keep.emeralds;
+}
+
 /* ---- Extra Zone (zone 8 act 2): script 3, the Extra boss, script 2, ExtraAct ---- */
+/* VMU screens: the character on the field (the fight switches between them) */
+static void extra_lcd(void) { save_lcd_show(-1, boss_extra_character() ? SAVE_LCD_BLAZE : SAVE_LCD_SONIC); }
+
+/* the stage loop, every frame: the playing character; in a boss fight the first controller's VMU shows the boss's
+ * hit points instead, and the gauge leaves the TV unless SAVE_OPT_GAUGE_SCREEN keeps it (it always stays there
+ * while no VMU can show it); the logo over the results and game over screens */
+static void stage_lcd(void)
+{
+    int play = ui_state() == UI_PLAYING, on = 0;
+    save_lcd_show(-1, !play ? SAVE_LCD_LOGO : g_chara ? SAVE_LCD_BLAZE : SAVE_LCD_SONIC);
+    if(play && g_is_boss && (gBossStatus.unk0 & 1))
+        on = save_lcd_boss(boss_health(), boss_health_max());
+    if(g_is_boss) ui_set_boss_gauge_shown(!on || (gSaveData.padD1 & SAVE_OPT_GAUGE_SCREEN));
+}
+
+/* SAVE_OPT_JUMP_DASH: in the air the jump button is also the DS R button (air dash, homing attack, hover while
+ * held); while tricks are open (after a spring or a ramp) boost is R (the trick) instead */
+static void jump_dash_pad(const DcPlayer *p, uint16_t *held, uint16_t *pressed)
+{
+    if(!(gSaveData.padD1 & SAVE_OPT_JUMP_DASH) || (p->move_flags & 1)) return;
+    if(p->state == dcp_state_hover) { if(*held & 1) *held |= 0x100; return; }
+    if(p->state != dcp_state_in_air) return;
+    if(p->pf & 2) { if(*pressed & 0x400) { *pressed = (uint16_t)((*pressed & ~0x400) | 0x100); *held |= 0x100; } }
+    else if(*pressed & 1) { *pressed |= 0x100; *held |= 0x100; }
+}
+static int g_dbg_extra_skip;   /* test builds: /cd/debug/extra.txt "2": without the opening script */
+static int g_extra_card;   /* the title card: 0 none, 1 holds the round, 2 the round runs under it */
+static void extra_card_hook(void *ctx, int chara) { (void)ctx; ui_extra_card_open(chara); g_extra_card = 1; }
+static void extra_card_player(pvr_list_t list)
+{
+    dcm_camera_t cam;
+    dcm_mtx_t mdl;
+    dcm_lights_t lights;
+    DcPlayer p;
+    s32 sp, eye[3], at[3], x, y;
+    int zoom, i, j;
+    float k;
+    if(g_extra_card != 1 || !ui_titlecard_player_draw(&sp, eye, at, &x, &y, &zoom)) return;
+    memset(&p, 0, sizeof p);
+    dcp_model_titlecard_view(&p, eye, at, x, y, zoom, UI_TC_MODEL_Z0, UI_TC_MODEL_Z1, &cam, &mdl);
+    dcp_model_lights(&p, 0, &lights);
+    k = ui_titlecard_light_scale();
+    for(i = 0; i < 3; i++) for(j = 0; j < 3; j++) lights.col[i][j] *= k;
+    boss_extra_draw_card_player(list, &cam, &mdl, &lights);
+}
 static MenuRequest run_extra_zone(void)
 {
     InputState in = {0};
     BossExtraResult res;
-    int r = BOSS_EXTRA_FAILED;
-    CsNext n = run_cutscene(CS_SCRIPT, 3, 8, NULL);   /* Game_StartDemoScript3AtZone8Act2 */
-    (void)n;
+    int r = BOSS_EXTRA_FAILED, again = 0, lives[2];
+    if(!g_dbg_extra_skip) run_cutscene(CS_SCRIPT, 3, 8, NULL);   /* Game_StartDemoScript3AtZone8Act2 */
     sound_load_bank("ze");
     bgm_stage_end();
     bgm_set_context("ze");   /* ExtraBoss_ResetRound / _AdvancePhase: Sound_PlaySeq 0x14 / 0x15 in /snd/ze */
     boss_extra_set_paths("/cd/models", "/cd/boss/extra");
-    boss_extra_set_lives(gSaveData.unkE ? gSaveData.unkE : 3, gSaveData.unk66 ? gSaveData.unk66 : 3);
+    lives[0] = gSaveData.unkE ? gSaveData.unkE : 3;
+    lives[1] = gSaveData.unk66 ? gSaveData.unk66 : 3;
+restart:   /* pause menu RESTART (native): the fight again from its start, the lives as they are */
+    again = 0;
+    boss_extra_set_lives(lives[0], lives[1]);
     boss_extra_set_difficulty(0);   /* gGameState.unk14: 0 normal */
+    g_boss_extra_hooks.title_card = extra_card_hook;
+    g_extra_card = 0;
     memset(&res, 0, sizeof(res));
     loading_begin(); audio_load_begin();
     r = boss_extra_init(g_chara);
@@ -716,7 +782,7 @@ static MenuRequest run_extra_zone(void)
         r = BOSS_EXTRA_FAILED;
         frameprof_scene(g_chara ? "extra boss blaze" : "extra boss sonic", 1);
         int ef = 0;
-        int fight = 0, pause_open = 0, quit = 0;
+        int fight = 0, dfr = 0, pause_open = 0, quit = 0;
         for(;;) {
             input_poll(&in);
             sweep_input(&in);
@@ -727,55 +793,77 @@ static MenuRequest run_extra_zone(void)
                 int pr = ui_extra_pause_frame(&in);
                 if(pr == 1) { boss_extra_resume(); pause_open = 0; }
                 else if(pr == 2) quit = 1;
+                else if(pr == 3) again = 1;
                 in.pressed = 0;
             }
-            if(quit) { r = BOSS_EXTRA_FAILED; break; }
+            if(quit || again) { r = BOSS_EXTRA_FAILED; break; }
             r = boss_extra_run_frame(&in);
+            if(g_extra_card && !pause_open) {
+                int c = ui_extra_card_frame(&in);
+                if(g_extra_card == 1 && c != 1) boss_extra_start_battle();   /* StageTitleCard_State_StartStage */
+                g_extra_card = c;
+            }
             if(!pause_open && boss_extra_paused()) { ui_extra_pause_open(); pause_open = 1; }
+            if(g_dbg_bossdefeat > 0 && r == BOSS_EXTRA_RUNNING && ++dfr % g_dbg_bossdefeat == 0) boss_extra_debug_defeat();
             if(g_dbg_autoclear > 0 && r == BOSS_EXTRA_RUNNING && ++fight >= g_dbg_autoclear) {
                 printf("debug: extra boss cleared at fight frame %d\n", fight);
                 r = BOSS_EXTRA_CLEARED;
             }
+            extra_lcd();
             sound_update();
             FRAME_BEGIN();
-            render_begin_list(PVR_LIST_OP_POLY); boss_extra_draw(PVR_LIST_OP_POLY); render_end_list();
-            render_begin_list(PVR_LIST_PT_POLY); boss_extra_draw(PVR_LIST_PT_POLY); render_end_list();
-            render_begin_list(PVR_LIST_TR_POLY); boss_extra_draw(PVR_LIST_TR_POLY); if(pause_open) ui_draw_tr(); render_end_list();
+            render_begin_list(PVR_LIST_OP_POLY); boss_extra_draw(PVR_LIST_OP_POLY); extra_card_player(PVR_LIST_OP_POLY); render_end_list();
+            render_begin_list(PVR_LIST_PT_POLY); boss_extra_draw(PVR_LIST_PT_POLY); extra_card_player(PVR_LIST_PT_POLY); render_end_list();
+            render_begin_list(PVR_LIST_TR_POLY); boss_extra_draw(PVR_LIST_TR_POLY); extra_card_player(PVR_LIST_TR_POLY);
+            if(pause_open || g_extra_card) ui_draw_tr();
+            render_end_list();
             render_end_frame();
             audio_update();
             if(r != BOSS_EXTRA_RUNNING) break;
         }
-        boss_extra_result(&res);
-        if(r == BOSS_EXTRA_CLEARED && !res.cleared) {   /* debug autoclear */
-            res.cleared = 1; res.time = boss_extra_time(); res.rings = boss_extra_rings();
-            if(res.lives_current < 2) res.lives_current = 2;
+        {
+            int32_t t = boss_extra_time(), rg = boss_extra_rings();
+            ui_extra_card_close();
+            g_extra_card = 0;
+            boss_extra_shutdown();   /* ExtraBoss_Shutdown fills the result (also after a pause quit) */
+            boss_extra_result(&res);
+            if(r == BOSS_EXTRA_CLEARED && !res.cleared) { res.cleared = 1; res.time = t; res.rings = rg; }   /* debug autoclear */
         }
-        boss_extra_shutdown();
+        if(again) {
+            lives[0] = res.lives_sonic; lives[1] = res.lives_blaze;
+            printf("extra boss: pause RESTART, lives %d/%d\n", lives[0], lives[1]);
+            goto restart;
+        }
         SaveData_SetLivesBoth(res.lives_sonic, res.lives_blaze);   /* saved after a game over too, as on the DS */
+        g_dcp_world.lives = (u8)res.lives_current;
         if(quit) {
             printf("extra boss: pause GO BACK\n");
+            enter_front_end();
             return menus_stage_exit(MENU_EXIT_EXTRA_QUIT, 0, res.lives_current, g_emeralds, 0);
         }
     } else printf("extra boss: init failed\n");
     printf("extra boss result %d, time %ld, rings %ld\n", r, (long)res.time, (long)res.rings);
     if(r == BOSS_EXTRA_CLEARED) {
         run_cutscene(CS_SCRIPT, 2, 8, NULL);   /* DemoScript_StartAfterBoss -> SceneChange_ToExtraAct */
-        if(extraact_start((uint32_t)res.time, (uint32_t)res.rings, g_chara) == 0) {   /* the Extra Zone results */
+        if(extraact_start((uint32_t)res.time, (uint32_t)res.rings, 1) == 0) {   /* the Extra Zone results */
             frameprof_scene("extraact", 0);
+            save_lcd_show(-1, SAVE_LCD_LOGO);
             for(;;) {
                 int done;
                 input_poll(&in);
                 sweep_input(&in);
                 done = extraact_run_frame(&in);
+                if(done) break;   /* its models and sprites are freed: nothing of this frame may be drawn */
                 sound_update();
                 FRAME_BEGIN(); extraact_draw(); render_end_frame();
                 audio_update();
-                if(done) break;
             }
         }
         extraact_shutdown();
+        enter_front_end();
         return menus_stage_exit(MENU_EXIT_CLEARED, (uint32_t)res.rings, res.lives_current, g_emeralds, (uint32_t)res.time);
     }
+    enter_front_end();
     return menus_stage_exit(MENU_EXIT_GAME_OVER, 0, 0, g_emeralds, 0);
 }
 
@@ -812,6 +900,7 @@ static void run_special_stage(Level *lv, int stage)
         char sn[24];
         snprintf(sn, sizeof(sn), "special %d %s", g_dcp_world.zone, g_chara ? "blaze" : "sonic");
         frameprof_scene(sn, 1);
+        save_lcd_show(-1, g_chara ? SAVE_LCD_BLAZE : SAVE_LCD_SONIC);
         for(;;) {
             input_poll(&in);
             sweep_input(&in);
@@ -1068,6 +1157,8 @@ static MenuRequest run_vs_stage(MenuRequest r)
             g_model2_chara = r.character2;
             g_model2_ok = dcp_model_load(&g_dcp_model2, r.character2, "/cd/player", 1) == 0;
         }
+        save_lcd_show(0, r.character ? SAVE_LCD_BLAZE : SAVE_LCD_SONIC);   /* each controller: its own player */
+        save_lcd_show(1, r.character2 ? SAVE_LCD_BLAZE : SAVE_LCD_SONIC);
         g_dcp_world.mode = 1;                 /* gGameState.unk10: VS */
         /* gGameState.unk18 & 0x20: RingManager 2 players, VS objects. Assigned with the clock and the object
          * manager flags (and player 2 cleared), so nothing of the stage before (a story death's restart bit 2:
@@ -1228,6 +1319,7 @@ static MenuRequest run_vs_stage(MenuRequest r)
             pvr_wait_ready();
             tp2 = timer_us_gettime64();
             zonefx_commit_palettes();
+            save_lcd_poll();
             render_begin_frame();
             /* OP, PT, TR: player 1's viewport, then player 2's */
             render_begin_list(PVR_LIST_OP_POLY);
@@ -1481,7 +1573,10 @@ int main(int argc, char **argv)
         {   /* test builds: /cd/debug/extra.txt = start with the Extra Zone (script 3, Extra boss) */
             uint32_t esz;
             char *e = load_file("/cd/debug/extra.txt", &esz);
-            if(e) { free(e); printf("debug start: Extra Zone\n"); run_extra_zone(); enter_front_end(); }
+            if(e) { g_dbg_extra_skip = atoi(e) == 2; free(e); printf("debug start: Extra Zone\n");
+                MenuRequest er = run_extra_zone();
+                if(er.kind == MENU_REQ_UNAVAILABLE && er.scene && !strcmp(er.scene, "ExtraEnding")) run_ending(CS_EXTRA_ENDING, 8);
+            }
         }
         {   /* test builds: /cd/debug/vsseq.txt: Vs CPU races one after another (see g_vs_seq) */
             uint32_t qsz;
@@ -1573,8 +1668,7 @@ int main(int argc, char **argv)
             if(r.kind == MENU_REQ_STAGE && r.zone == 8 && r.act == 2) {
                 /* extra story: Game_StartDemoScript3AtZone8Act2 */
                 g_chara = r.character; g_dcp_world.mode = r.mode; g_emeralds = r.emeralds; g_difficulty = r.easy;
-                r = run_extra_zone();
-                enter_front_end();
+                r = run_extra_zone();   /* back in the front end */
                 if(r.kind == MENU_REQ_UNAVAILABLE && r.scene && !strcmp(r.scene, "ExtraEnding"))
                     run_ending(CS_EXTRA_ENDING, 8);
                 continue;
@@ -1613,6 +1707,7 @@ int main(int argc, char **argv)
                     printf("demo %d: not available\n", r.demo);
                     menus_stage_exit(MENU_EXIT_DEMO_END, 0, 0, g_emeralds, 0);
                 } else {
+                    demo_keep_story();
                     g_chara = di.character; load_player_model();
                     g_demo_spawn_x = di.start_x; g_demo_spawn_y = di.start_y;
                     stage = idx; g_frontend = 0;
@@ -1633,8 +1728,13 @@ int main(int argc, char **argv)
             demo_input_frame(&real_in, &dp);
             in = dp.in; pad_held = dp.held; pad_pressed = dp.pressed; pad_released = dp.released;
         }
-        if(ok && g_player_ok && g_is_boss) ui_set_boss_health(boss_health());
-        if(ok && g_player_ok) ui_update(&in, &g_player);
+        if(ok && g_player_ok && g_is_boss) {
+            ui_set_boss_health(boss_health());
+            /* gStageMapCollision.unk1C / unk24: the final boss walls its arena off (0..0x340) with the map
+             * collision's own limits, which the probes read from the bound map */
+            g_map.left = g_dcp_world.map_left; g_map.right = g_dcp_world.map_right;
+        }
+        if(ok && g_player_ok) { ui_update(&in, &g_player); stage_lcd(); }
         if(ok && g_player_ok) overlay_cutscene_frame(&in);   /* boss talks: System_Freeze while active */
         if(ok && g_player_ok && !ui_is_paused() && !ui_world_frozen() && !cutscene_active()) {
             /* StageTitleCard_State_StartStage: gBossStatus.flags |= 1 at "GO!" (under the white flash), not
@@ -1661,8 +1761,8 @@ int main(int argc, char **argv)
                 printf("debug: boss hit points %d -> %d\n", gBossStatus.unk8, g_dbg_bosshp);
                 gBossStatus.unk8 = (u16)g_dbg_bosshp;
             }
-            /* (DC) Altitude Limit rocket platforms / parachutes: show the sky above (the DS top screen) */
-            camera_set_window_bias(g_obj_ok && obj_player_rising_ride(&g_player) ? -0x38 : 0);
+            /* (DC) Altitude Limit: rocket platforms show more above, parachutes more below (the other DS screen) */
+            camera_set_window_bias(g_obj_ok ? obj_player_ride_bias(&g_player) : 0);
             camera_update();   /* Camera_Main (task 0x80): the DS screen pair, the DC window, ZoneBg / ZoneFx */
             if(g_obj_ok) {
                 /* The DS spawns objects for both screens: view 1 is the area the DS
@@ -1685,7 +1785,8 @@ int main(int argc, char **argv)
               if((g_player.pf & 0x200000) && g_goal_held >= 0)   /* Player_ReadInput: the goal run's frozen keys */
                   dcp_player_frame(&g_player, (uint16_t)g_goal_held, 0, 0);
               else
-                  dcp_player_frame(&g_player, pad_held, pad_pressed, pad_released);
+                  { if(!g_demo) jump_dash_pad(&g_player, &pad_held, &pad_pressed);
+                  dcp_player_frame(&g_player, pad_held, pad_pressed, pad_released); }
               camera_player_last(&g_player);   /* Player_Last: Player_UpdateCamera + Player_UpdateCameraLead */
               g_prof[1] += timer_us_gettime64() - t0; frameprof_add(FP_PLAYER, (uint32_t)(timer_us_gettime64() - t0)); }
             if(g_model_ok) {
@@ -1792,6 +1893,7 @@ int main(int argc, char **argv)
             if(last) { uint64_t d = now_f - last; if(d > g_fmax) g_fmax = d; if(d > 17500) g_fslow++; }
             last = now_f;
         }
+        save_lcd_poll();
         render_begin_frame();
         /* PVR lists must be opened in order OP, PT, TR (each once per frame).
          * Depth (1/w style, bigger = nearer): bg 0.0005 < OBJ prio 3 < layer B 0.001 < OBJ prio 2 < 3D layer
@@ -1847,8 +1949,9 @@ int main(int argc, char **argv)
                 ui_stage_end();
                 zonefx_shutdown(); camera_destroy();
                 level_free(&lv); ok = 0;
+                demo_restore_story();
+                enter_front_end();   /* first: the title screen starts its music in menus_stage_exit */
                 menus_stage_exit(dk == DEMO_EXIT_TITLE ? MENU_EXIT_DEMO_END : MENU_EXIT_DEMO_TIMEOUT, 0, 0, g_emeralds, 0);
-                enter_front_end();
                 continue;
             }
         }
@@ -1886,8 +1989,7 @@ int main(int argc, char **argv)
             }
             if(r.kind == MENU_REQ_STAGE && r.zone == 8 && r.act == 2) {
                 g_chara = r.character;
-                r = run_extra_zone();
-                enter_front_end();
+                r = run_extra_zone();   /* back in the front end */
                 if(r.kind == MENU_REQ_UNAVAILABLE && r.scene && !strcmp(r.scene, "ExtraEnding"))
                     run_ending(CS_EXTRA_ENDING, 8);
             } else if(r.kind == MENU_REQ_STAGE && stage_index(r.zone, r.act) >= 0) {

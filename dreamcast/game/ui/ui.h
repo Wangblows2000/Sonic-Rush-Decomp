@@ -186,6 +186,7 @@ void ui_set_world_scale(float k);
 /* gBossStatus.unk8: the boss hit points NaviB shows. Call every frame of a boss
  * stage before ui_update (main.c: ui_set_boss_health(boss_health())). */
 void ui_set_boss_health(s32 health);
+void ui_set_boss_gauge_shown(int on);   /* 0: the VMU shows it */
 /* g_boss_hooks.navi: NaviMsg_SetFaceAnim(face) + NaviMsg_ShowMessage(msg, time).
  * Assign it directly: g_boss_hooks.navi = ui_boss_navi. */
 void ui_boss_navi(void *ctx, s32 face, s32 msg, s32 time);
@@ -253,4 +254,8 @@ void ui_vs_pause_draw(void);   /* in the TR list while paused */
 /* the RESTART entry's label, an 8 px high ink mask, 64 bytes a row (menus_text_mask(text, m, 64, 8)), w used; without it the entry is absent */
 void ui_pause_set_restart_label(const unsigned char *mask, int w, int h);
 int ui_vs_titlecard_draw(void);   /* the race start: the original title card over both viewports */
+/* the Extra boss's title card (ui_titlecard.c): 0 gone, 1 holds the round, 2 the round runs under "GO!" */
+void ui_extra_card_open(int chara);
+int ui_extra_card_frame(const InputState *in);
+void ui_extra_card_close(void);
 #endif

@@ -516,8 +516,7 @@ static void trace_stop(void) {
 
 void demo_after_stage_load(void) {
     int i;
-    trace_setup();
-    g_dcp_world.rand_seed = s_seed;
+    trace_setup();   /* (gRandSeed stays as the stage creation left it: DemoInput_Create ran before Stage_Create) */
     for (i = 0; i < s_lead; i++) {
         frame_input(NULL);
         DemoPlay_Main(NULL);

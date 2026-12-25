@@ -116,14 +116,15 @@ def bbg_parse(data):
                 pal=decompress(data[opal:]) if opal else b"")
 
 
-def bbg_render_4bpp(b):
-    """type 1: 4 bpp text BG, screen entries tile | hflip 0x400 | vflip 0x800 | bank << 12"""
+def bbg_render_4bpp(b, tile_base=0):
+    """type 1: 4 bpp text BG, screen entries tile | hflip 0x400 | vflip 0x800 | bank << 12; tile_base: the
+    VRAM tile the file's first character goes to"""
     W, H = b["w"] * 8, b["h"] * 8
     px = bytearray(W * H)
     for ty in range(b["h"]):
         for tx in range(b["w"]):
             e = struct.unpack_from("<H", b["screen"], 2 * (ty * b["w"] + tx))[0]
-            tile, hf, vf, bank = e & 0x3FF, e & 0x400, e & 0x800, e >> 12
+            tile, hf, vf, bank = ((e & 0x3FF) - tile_base) & 0x3FF, e & 0x400, e & 0x800, e >> 12
             for y in range(8):
                 for x in range(8):
                     sx, sy = (7 - x if hf else x), (7 - y if vf else y)
@@ -301,7 +302,7 @@ def main(argv):
         if vb["type"] != 1:
             print("%s: unexpected type %d" % (files[fid][0], vb["type"]))
             return 1
-        vw, vh, vpx = bbg_render_4bpp(vb)
+        vw, vh, vpx = bbg_render_4bpp(vb, 1)   # VRAM tile 0 is the cleared one, the file starts at tile 1
         vpal = [struct.unpack_from("<H", vb["pal"], 2 * i)[0] if 2 * i + 1 < len(vb["pal"]) else 0
                 for i in range(256)]
         with open(os.path.join(a.out, name), "wb") as f:

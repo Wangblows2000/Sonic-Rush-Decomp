@@ -570,6 +570,33 @@ static void opt_back(OptionsWork *w) {   /* OptionsMenu_Action_Back: the page sl
 }
 
 /* One frame: OptionsMenu_UpdateAnims, OptionsMenu_DrawItems, then the input of the state (the DS order) */
+/* native settings under the list: Y and X switch them (gSaveData.padD1, saved with the rest on the way out) */
+static void opt_native(void) {
+    static u8 m[4][192 * 8];
+    static int n[4];
+    int r, x, y;
+    if (n[0] == 0) {
+        n[0] = menus_text_mask("Y:AIR DASH ON JUMP OFF", m[0], 192, 8);
+        n[1] = menus_text_mask("Y:AIR DASH ON JUMP ON", m[1], 192, 8);
+        n[2] = menus_text_mask("X:BOSS GAUGE VMU", m[2], 192, 8);
+        n[3] = menus_text_mask("X:BOSS GAUGE VMU+TV", m[3], 192, 8);
+    }
+    for (r = 0; r < 2; r++) {
+        int on = (gSaveData.padD1 & (r == 0 ? SAVE_OPT_JUMP_DASH : SAVE_OPT_GAUGE_SCREEN)) != 0, i = r * 2 + on;
+        for (y = 0; y < 8; y++)
+            for (x = 0; x < n[i]; x++) {
+                int e = x;
+                if (!m[i][y * 192 + x])
+                    continue;
+                while (e + 1 < n[i] && m[i][y * 192 + e + 1])
+                    e++;
+                mn_emit_flat(MN_ENGINE_P2, 0, (float)(4 + x), (float)(3 + r * 10 + y), (float)(e - x + 1), 1, 0xffffffffu);
+                x = e;
+            }
+    }
+    mn_emit_flat(MN_ENGINE_P2, 0, 0, 0, 186, 24, 0xa0000000u);
+}
+
 static void Options_State_Main(void) {
     OptionsWork *w = TASK_WORK(OptionsWork);
     BOOL done = opt_update_anims(w);
@@ -617,6 +644,11 @@ static void Options_State_Main(void) {
             w->sel = old + 1 < w->nitems ? old + 1 : 0;
             if (w->sel != old)
                 opt_move(w, old);
+        }
+        opt_native();
+        if (gPad.trg & (PAD_X | PAD_Y)) {
+            gSaveData.padD1 ^= (gPad.trg & PAD_Y) ? SAVE_OPT_JUMP_DASH : SAVE_OPT_GAUGE_SCREEN;
+            SysSound_PlaySE(0);
         }
         if (gPad.trg & PAD_A) {
             opt_enter(w);
@@ -799,6 +831,7 @@ static void Options_Compose(void) {
     mn_comp_add(0, 0, 0, 256, 192, 0, 0, 2.5f, 1 << 2, 1);
     mn_comp_add(0, 130, 4, 248, 188, 392, 56, 2.0f, 1 << 3, 1);
     mn_comp_add(1, 0, 0, 256, 192, 4, 96, 1.5f, 1 << 3, 0);
+    mn_comp_add(MN_ENGINE_P2, 0, 0, 186, 24, 12, 400, 2.0f, 0xf, 0);   /* opt_native: the free place at the bottom left */
 }
 
 static OptionsWork *Options_Create(void);

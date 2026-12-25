@@ -202,8 +202,89 @@ void Player_GiveBarrier(DcPlayer *w) {
     }
     w->pf |= 0x10000000;
 }
-/* Player_Create back from a special stage (data_022c4590.unk2C == 1): the barrier again, no sound */
+
+/* ------------------------------------------------------------------- Magnet */
+/* Magnet_Create / Magnet_State_Main: the electric shield of item box kind 7. Nine
+ * StageObj_LoadModelSimple shapes of eff_magnet.nsbmd in three matrix groups, one model view each:
+ * shapes 1..5 (@0x128) turned about Z by 0x2aaa every 8 frames, shape 6 (@0x4A4) by a random angle
+ * every 8 frames, shapes 0, 7, 8 (@0x554) as the barrier's inner layers. Shape 8 blinks every 4 frames
+ * (@0x75C & 0x80); material 4 (shape 1) fades out over 4 of every 16 frames. */
+typedef struct {
+    Obj *w[3];
+    u16 a, b, c;
+    s32 count;
+} MagnetState;
+static MagnetState s_magnet[2];
+static void Magnet_Place(Obj *w, DcPlayer *p, u16 rotz, int mask) {
+    ObjMtx33 m, r;
+    MTX_Identity33_(&m);
+    MTX_RotZ33_(&r, obj_sin(rotz), obj_cos(rotz));
+    MTX_Concat33(&m, &r, &m);
+    memcpy(w->mtx, m.m, sizeof(w->mtx));
+    w->shapes = (u32)mask;
+    w->h.x = p->x;
+    w->h.y = p->y;
+    w->h.z = p->z;
+    w->h.disp_flags |= 0x200;
+}
+static void Magnet_State_Main(Obj *w) {
+    DcPlayer *p = w->ppar;
+    MagnetState *s = &s_magnet[barrier_slot(p)];
+    u32 t = g_dcp_world.frame & 0xf;
+    int i;
+    if (w != s->w[0])   /* the other views are moved by the first one's state */
+        return;
+    if (p != NULL) {
+        Magnet_Place(s->w[0], p, s->a, 0x3e);
+        s->w[0]->mat_set = 1;
+        s->w[0]->mat_id = 4;
+        s->w[0]->mat_alpha = (u8)(t >= 4 ? 0 : (0x11 * ((3 - t) << 6)) >> 8);
+        Magnet_Place(s->w[1], p, s->c, 0x40);
+        Barrier_Place(s->w[2], p, (u16)-s->b, (s->count & 4) ? 0x81 : 0x181);
+        if (!(p->pf & 0x20000000))
+            for (i = 0; i < 3; i++)
+                s->w[i]->h.obj_flags |= 4;
+    }
+    if (!(g_dcp_world.frame & 7)) {
+        s->a = (u16)(s->a + 0x2aaa);
+        s->c = (u16)RAND();
+    }
+    s->b = (u16)((s->b + 0x600) & 0x7fff);
+    s->count++;
+}
+static void Magnet_Create(DcPlayer *p) {
+    MagnetState *s;
+    int i;
+    if (p->pid != 0 || p->type != 1)
+        return;
+    s = &s_magnet[barrier_slot(p)];
+    if (s->w[0] != NULL && s->w[0]->used && s->w[0]->state == Magnet_State_Main && !(s->w[0]->h.obj_flags & 4))
+        return;
+    memset(s, 0, sizeof(*s));
+    for (i = 0; i < 3; i++) {
+        Obj *w = obj_alloc(OBJ_PRIO_EFFECT, obj_stageobj_dtor);
+        if (w == NULL)
+            return;
+        w->kind = OBJK_EFFECT;
+        w->model = "narc__act_com_lz7__mod__eff_magnet__eff_magnet";
+        w->mscale[0] = w->mscale[1] = w->mscale[2] = 0x34cc;
+        w->ppar = p;
+        w->h.move_flags |= 0x2100;
+        w->h.obj_flags |= 0x12;
+        w->state = Magnet_State_Main;
+        s->w[i] = w;
+    }
+    Magnet_Place(s->w[0], p, 0, 0x3e);
+    Magnet_Place(s->w[1], p, 0, 0x40);
+    Barrier_Place(s->w[2], p, 0, 0x181);
+}
+/* Player_Create back from a special stage (data_022c4590.unk2C): the shield again, no sound */
 void objects_player_restore_barrier(DcPlayer *w) {
+    if (w->pf & 0x20000000) {
+        w->pf |= 0x30000000;
+        Magnet_Create(w);
+        return;
+    }
     w->pf |= 0x10000000;
     Barrier_Create(w);
 }
@@ -1210,10 +1291,11 @@ void Player_FindHomingTarget(DcPlayer *w) {
     }
 }
 
-/* Player_GiveMagnet (item box kind 7); Magnet_Create (the model) -> item hook */
+/* Player_GiveMagnet (item box kind 7) */
 void Player_GiveMagnet(DcPlayer *w) {
     if (!(w->pf & 0x20000000)) {
         obj_sfx(0x35);
+        Magnet_Create(w);
         if (g_obj_hooks.item)
             g_obj_hooks.item(g_obj_hooks.ctx, w, OBJ_ITEM_MAGNET);
     }

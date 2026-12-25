@@ -1060,3 +1060,37 @@ int ui_titlecard_player_view(s32 *scale, s32 *x, s32 *y) {
 float ui_titlecard_light_scale(void) {
     return s_tc.active ? s_tc.light / 4096.0f : 1.0f;
 }
+
+/* The title card of the Extra boss (StageTitleCard_CreateExtraBoss; the fight runs outside a stage, main.c
+ * drives the card as it does the pause menu): open at every round start, then a frame each, drawn by
+ * ui_draw_tr. Returns 0 when it is gone, 1 while it holds the fight, 2 from StageTitleCard_State_StartStage
+ * on (the fight runs under "GO!"). */
+void ui_extra_card_open(int chara) {
+    W.zone = 8;
+    W.act = 2;
+    W.mode = 0;
+    W.flags &= ~0x20u;
+    G.character = (u8)chara;
+    BrightnessFade_Destroy();
+    StageTitleCard_Create(NULL);
+}
+int ui_extra_card_frame(const InputState *in) {
+    int started;
+    if (!s_tc.active)
+        return 0;
+    ui_cmd_reset();
+    g_ui_trig = ui_pad_bits(in->pressed);
+    g_ui_layer = UI_LAYER_TITLE;
+    StageTitleCard_Main();
+    started = ui_titlecard_started();
+    if (!s_tc.active) {
+        g_ui_bright_main = g_ui_bright_sub = 0;
+        return 0;
+    }
+    return started ? 2 : 1;
+}
+void ui_extra_card_close(void) {
+    if (s_tc.active)
+        StageTitleCard_Destroy();
+    g_ui_bright_main = g_ui_bright_sub = 0;
+}

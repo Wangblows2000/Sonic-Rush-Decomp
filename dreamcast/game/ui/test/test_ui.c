@@ -893,6 +893,7 @@ static void test_hook_chain(void) {
 
 /* the pause menu over the Extra boss (no stage): CONTINUE resumes, GO BACK reports the quit after
  * the fade; a first attempt (stage new) shows no entries and START only closes it */
+static int s_pause_downs = 1;
 static int extra_pause_run(u32 first, u32 second, int frames) {
     InputState in;
     int f, r = 0;
@@ -900,7 +901,7 @@ static int extra_pause_run(u32 first, u32 second, int frames) {
         memset(&in, 0, sizeof(in));
         if (f == 30)
             in.pressed = first;
-        if (f == 32)
+        if (f == 32 || (f == 33 && s_pause_downs > 1))
             in.pressed = second;
         if (f == 34 && second == IN_DOWN)
             in.pressed = IN_JUMP;
@@ -932,13 +933,31 @@ static void test_extra_pause(void) {
     CHECK(r == 1, "extra pause: START continues (%d)", r);
     ui_extra_pause_open();
     r = extra_pause_run(0, IN_DOWN, 300);
+    CHECK(r == 3, "extra pause: RESTART after the fade (%d)", r);
+    ui_extra_pause_open();
+    s_pause_downs = 2;
+    r = extra_pause_run(0, IN_DOWN, 300);
     CHECK(r == 2, "extra pause: GO BACK quits after the fade (%d)", r);
     CHECK(ui_state() == st0, "extra pause quit does not end a stage");
     g_ui_hooks.stage_new = t_stage_new;   /* first attempt: the port still offers GO BACK (the DS hid it) */
     ui_extra_pause_open();
     r = extra_pause_run(0, IN_DOWN, 300);
     CHECK(r == 2, "extra pause, first attempt: GO BACK offered too (%d)", r);
+    s_pause_downs = 1;
     g_ui_hooks.stage_new = keep;
+    /* the title card of the Extra boss: holds the round, starts it, goes away */
+    {
+        InputState in;
+        int f, c = 1, at2 = 0;
+        memset(&in, 0, sizeof(in));
+        ui_extra_card_open(0);
+        for (f = 0; f < 1200 && c; f++) {
+            c = ui_extra_card_frame(&in);
+            if (c == 2 && !at2)
+                at2 = f;
+        }
+        CHECK(at2 > 60 && c == 0, "extra title card: starts the round at %d, gone at %d", at2, f);
+    }
 }
 
 /* DemoPlay_Create: gGameState.unk10 = 3, unk18 |= 4 | 8 (start point): no title card,

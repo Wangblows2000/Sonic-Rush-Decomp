@@ -189,6 +189,8 @@ static void draw_spr_at(const ObjSprite *s, pvr_list_t list, s32 px, s32 py, int
     if (s->screen) {
         x += g_cam_x;
         y += g_cam_y;
+        if (s->res == &g_obj.res[OBJ_BAC_DEC_CLOUD_W])
+            y += VIEW_H - 192.0f;   /* the clouds stand on the DS screen's bottom edge: on the window's here */
     }
     x0 = hf ? x - (img->w - img->origin_x) : x - img->origin_x;
     y0 = vf ? y - (img->h - img->origin_y) : y - img->origin_y;
@@ -385,7 +387,7 @@ void objects_draw_tr(void) { obj_draw(PVR_LIST_TR_POLY); }
  *   (Draw3DEx without flag 0x800) and the stage light colours.
  * The models are read from /cd/models/<id>.dcm by objects_models_prepare (outside the PVR
  * lists: the texture upload) and kept until the object data changes (next stage). */
-#define OM_MAX 8
+#define OM_MAX 10
 #define OM_MAX_MATS 32
 typedef struct {
     const char *id;       /* ObjModelView.model (static strings) */
@@ -633,6 +635,8 @@ void objects_draw_models(int list) {
             warned = 1;
             printf("objects: model %s: shapes %08lx not separable\n", v.model, (unsigned long)v.shapes);
         }
+        if (v.mat >= 0 && v.mat < (int)s->m.hdr->num_materials && st[v.mat].alpha != 0)
+            st[v.mat].alpha = (uint8_t)v.mat_alpha;
         for (k = 0; k < (v.reps > 0 ? v.reps : 1); k++) {
             dcm_mtx_t mdl;
             dcm_camera_t cam;

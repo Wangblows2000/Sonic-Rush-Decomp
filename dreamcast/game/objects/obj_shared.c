@@ -1316,6 +1316,8 @@ int objects_model_get(int i, ObjModelView *out) {
         out->shapes = o->shapes != 0 ? o->shapes : 0xffffffffu;
         out->reps = o->mreps != 0 ? o->mreps : 1;
         out->rep_dy = o->mrep_dy;
+        out->mat = o->mat_set ? o->mat_id : -1;
+        out->mat_alpha = o->mat_alpha;
         return 1;
     }
     return 0;

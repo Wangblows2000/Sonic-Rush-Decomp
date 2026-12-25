@@ -2558,6 +2558,7 @@ static void ZoneMap_Compose(void) {
     g_mn_3d.engine = 0;
     mn_comp_reset(0);
     mn_comp_full(0);
+    g_navi_panel_hidden = !ZoneMapPause_IsClosed();   /* the pause menu covers the panel's corner */
     mn_navi_compose();
 }
 

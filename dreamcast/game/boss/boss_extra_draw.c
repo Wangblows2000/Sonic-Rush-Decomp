@@ -168,10 +168,28 @@ static int s_nspr;
 static ExTrailQuad s_trail[EX_MAX_TRAIL];
 static int s_ntrail, s_trail_slot;
 
+/* Character switch (work flag 1): the DS draws the top screen (slot 1) one frame and the bottom screen
+ * (slot 2) the next, each screen holding its last picture; some models are only in one of them.  The one
+ * view shows both, so the other screen's models stay queued until their own frame comes round again
+ * (dropped every frame, they flashed at 30 Hz). */
 void ex_draw_reset(void) {
-    s_nitems = 0;
+    int i, n = 0;
+    if (gExtraBossWork != NULL && (gExtraBossWork->unk0 & 1))
+        for (i = 0; i < s_nitems; i++)
+            if ((s_items[i].slot == 1 || s_items[i].slot == 2) && s_items[i].slot != gExtraBossWork->unk4)
+                s_items[n++] = s_items[i];
+    s_nitems = n;
     s_nspr = 0;
     s_ntrail = 0;
+}
+
+/* a model is freed: nothing queued may point at it */
+void ex_draw_forget(const BossModel *m) {
+    int i, n = 0;
+    for (i = 0; i < s_nitems; i++)
+        if (s_items[i].m != m)
+            s_items[n++] = s_items[i];
+    s_nitems = n;
 }
 
 /* node callbacks (NNS_G3dRenderObjSetCallBack on the model's render object) */
@@ -220,8 +238,13 @@ void ex_draw_model(BossModel *m, int offaxis, const float fr[4]) {
         if (s_cb[i].m == m && s_cb[i].fn != NULL)
             s_cb[i].fn(m);
     for (i = 0; i < s_nitems; i++)   /* a model drawn twice in a frame keeps its last pose */
-        if (s_items[i].m == m)
-            break;
+        if (s_items[i].m == m) {
+            /* the other screen's copy: the same model a frame later takes its place, unless it stands
+             * somewhere else there */
+            float dx = s_items[i].mtx.m[3][0] - m->mdl_mtx.m[3][0], dy = s_items[i].mtx.m[3][1] - m->mdl_mtx.m[3][1];
+            if (s_items[i].slot == (gExtraBossWork ? gExtraBossWork->unk4 : 0) || dx * dx + dy * dy < 48.0f * 48.0f)
+                break;
+        }
     if (i == s_nitems) {
         if (s_nitems >= EX_MAX_ITEMS)
             return;

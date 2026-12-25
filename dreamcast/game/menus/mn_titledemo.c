@@ -41,6 +41,7 @@ typedef struct {
 } TitleDemoWork;
 
 static void TitleDemo_State(void);
+static void TitleDemo_Compose(int scene);
 
 /* TitleDemo_Interpolate: from -> to over n steps, i clamped; ease 0..0x2000 (0x1000 linear, 0 ease-in
  * t^2, 0x2000 ease-out 2t - t^2) */
@@ -183,6 +184,7 @@ static void td_planes(int scene) {
     Background_Hide(0, 2);
     Background_Hide(0, 3);
     Background_Hide(1, 3);
+    TitleDemo_Compose(scene);
     g_mn_3d.on = scene >= 4;
     g_mn_3d.engine = 0;
 }
@@ -332,11 +334,13 @@ static void TitleDemo_Destructor(void) {
 }
 
 /* the single-screen composition (see the top) */
-static void TitleDemo_Compose(void) {
+static void TitleDemo_Compose(int scene) {
     mn_comp_reset(1);
     g_mn_comp.fill = 0xffffffff;
     g_mn_comp.split_bright = 1;
-    mn_comp_add(0, 0, 0, 256, 192, 80, 0, 1.875f, 1 << 1, 0);
+    /* Blaze's picture is cut at its left edge and Sonic's at its right edge (the DS screen's edges): each
+     * stands at that side of the frame */
+    mn_comp_add(0, 0, 0, 256, 192, scene == 2 ? 0 : scene == 3 ? 160 : 80, 0, 1.875f, 1 << 1, 0);
     mn_comp_add(1, 8, 24, 248, 128, 320 - 120 * 1.15f, 360, 1.15f, (1 << 0) | (1 << 1) | (1 << 2), 0);
 }
 
@@ -353,7 +357,7 @@ void TitleDemo_Start(void) {
     Background_SetSize(0, 2, 256, 256);
     Background_SetSize(0, 3, 256, 256);
     BRIGHT_MAIN = BRIGHT_SUB = 0x10;
-    TitleDemo_Compose();
+    TitleDemo_Compose(1);
     g_mn_scene = "TitleDemo";
     /* TitleDemo_LoadAssets: gTitleDemoFileTable[lang] (every language: the _eng files) */
     w->res0 = mn_res_load("act/title_demo.bac");

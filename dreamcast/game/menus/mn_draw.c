@@ -88,7 +88,7 @@ void mn_bg_release_tex(MnBgImg *b) {
 
 /* atlas pages: PAL4 (palette rows taken on first draw) or ARGB1555, uploaded on
  * first use from the RAM copies (the converter makes power-of-two pages) */
-static const Texture *res_tex(MnRes *r, int page, int image, int *bank) {
+static const Texture *res_tex(MnRes *r, int page, int image, int pal_image, int *bank) {
     SprAtlas *a;
     *bank = -1;
     if (page >= r->n_pages || page >= 4)
@@ -107,7 +107,7 @@ static const Texture *res_tex(MnRes *r, int page, int image, int *bank) {
     a = (SprAtlas *)r->atlas;
     if (page >= a->n_pages)
         return NULL;
-    *bank = spr_atlas_bank(a, image, -1);
+    *bank = spr_atlas_bank(a, image, pal_image > 0 && pal_image < r->n_images && r->pal.blob ? r->pal.image_pal[pal_image] : -1);
     return a->tex[page].ptr ? &a->tex[page] : NULL;
 }
 
@@ -204,7 +204,7 @@ void menus_draw_tr(void) {
         if (!mn_project(q, s[i].r, &o))
             continue;
         if (q->kind == MNQ_SPRITE)
-            t = res_tex((MnRes *)q->res, q->page, q->image, &bank);
+            t = res_tex((MnRes *)q->res, q->page, q->image, q->pal_image, &bank);
         else if (q->kind == MNQ_BG)
             t = bg_tex((MnBgImg *)q->bg);
         if (q->kind != MNQ_FLAT && !t)

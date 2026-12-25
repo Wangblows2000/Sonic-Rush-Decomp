@@ -632,11 +632,16 @@ void ExtraBoss_UpdateBgWaveScroll(void) {
     u16 phase, x, y;
     s16 *w, *src;
     s16 *dst;
+    s32 cy;
     if (g->unk0 & 1)
         return;
     type = ExtraBoss_GetWork()->unk40;
     x = (u16)((FX_DivS32((ExtraBoss_GetWork()->unk31C >> 12) - 0x80, 3) + (g->unk588 >> 16)) & 0xff);
-    y = (u16)(FX_DivS32(((ExtraBoss_GetWork()->unk320 >> 12) - 0x60) * 0x38, 0xc0) & 0xff);
+    /* character switch (work flag 1): ExtraBoss_UpdateDualScreen3D gives unk320 the top screen's height one
+     * frame and the bottom screen's the next, each screen keeping its own backdrop. The one view shows both
+     * screens at once, so its backdrop stays at the height between them (alternating, it flashed) */
+    cy = (ExtraBoss_GetWork()->unk0 & 1) ? 0xc0 : ExtraBoss_GetWork()->unk320 >> 12;
+    y = (u16)(FX_DivS32((cy - 0x60) * 0x38, 0xc0) & 0xff);
     if (g->unkB4C > 0) {
         g->unkB4C--;
         x = (u16)(x + FX_ModS32(Rand(), g->unkB50) - (g->unkB50 >> 1));
@@ -789,14 +794,20 @@ void ExtraBoss_DrawHud(void) {
         ex_sprite_draw(e);
     }
     lives = ExtraBoss_GetWork()->unk60[ExtraBoss_GetWork()->unk3C];
-    if (lives > 9)
-        lives = 9;
+    if (lives > 99)   /* native: the real count, up to 99, as the act HUD (the DS shows one digit) */
+        lives = 99;
     else if (lives < 0)
         lives = 0;
     ex_sprite_draw(&G[ExtraBoss_GetWork()->unk3C + 0x19]);
     ex_sprite_draw(&G[0x18]);
-    e = &G[lives];
-    e->x = 0x26;
+    if (lives > 9) {
+        e = &G[lives / 10];
+        e->x = 0x26;
+        e->y = 0xbc;
+        ex_sprite_draw(e);
+    }
+    e = &G[lives % 10];
+    e->x = lives > 9 ? 0x2e : 0x26;
     e->y = 0xbc;
     ex_sprite_draw(e);
 }

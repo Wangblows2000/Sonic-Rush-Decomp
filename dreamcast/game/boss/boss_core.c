@@ -630,6 +630,9 @@ int boss_init(int stage_id, const uint8_t *level, DcPlayer *player, int textures
     ScreenShake_Create();
     BossCamera_Create((stage_id % 3) == 2 ? 2 : 0);
     boss_effects_init();
+#ifdef _arch_dreamcast
+    boss_screen_fx_load();
+#endif
     switch (stage_id) {
     case 2: /* z13 Leaf Storm act 3: Egg Hammer (map object 0x3f -> Boss1_Create) */
         if (boss_effects_load(stage_id) != 0 || boss1_load() != 0)

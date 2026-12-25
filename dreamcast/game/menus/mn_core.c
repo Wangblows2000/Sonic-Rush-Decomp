@@ -140,7 +140,6 @@ int mn_data_load(const u8 *buf, u32 size) {
     e |= sect(buf, size, "vmu_icon", icon, sizeof(icon));
     memcpy(d->vmu_pal, icon, 32);
     memcpy(d->vmu_icon, icon + 32, 512);
-    d->has_lcd = sect(buf, size, "vmu_lcd", d->vmu_lcd, sizeof(d->vmu_lcd)) == 0;
     d->ok = e == 0;
     return e;
 }
@@ -677,6 +676,7 @@ void AnimatorSprite_DrawScaled(MnSpr *s, fx32 scx, fx32 scy) {
     q->bg = NULL;
     q->page = im->page;
     q->image = (u16)(im - s->res->images);
+    q->pal_image = s->pal_image;
     q->engine = s->engine;
     q->prio = (u8)((s->flags & SPR_PRIO_MASK) >> 17);
     q->kind = MNQ_SPRITE;

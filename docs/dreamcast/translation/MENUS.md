@@ -470,7 +470,7 @@ Flow on the Dreamcast:
 2. main.c calls `demo_start(index, &info)`. This sets `g_dcp_world` (zone, act,
    mode 3, flags 4|8, start point, random seed) and loads the key stream.
 3. main.c loads the stage at the start point, then calls `demo_after_stage_load()`
-   (seed again, lead frames).
+   (lead frames; the seed set by `demo_start` runs through the stage creation, as on the DS).
 4. Every frame: `demo_input_frame(&real, &pad)` gives the recorded pad in place of
    the real one (`pad.in`: InputState for the player module), then the stage
    frame, then `demo_play_frame(&real)`.
@@ -485,7 +485,7 @@ once, boss navigator on boss acts) are in the UI module (UI.md).
 Frame exactness: the stream is replayed through the same `Pad_Update` logic as
 the DS (held / pressed / released / repeat). On the DS, DemoInput also runs
 during the stage loading frames, which depend on card timing; those frames are
-`DEMO_LEAD_FRAMES` (default 0, `demo_set_lead_frames`). If a demo drifts on the
+`DEMO_LEAD_FRAMES` (default 23, `demo_set_lead_frames`). If a demo drifts on the
 DC, this is the value to tune.
 
 ## 11. VS mode

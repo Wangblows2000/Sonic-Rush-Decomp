@@ -533,9 +533,15 @@ void Player_State_Saucer(DcPlayer *p0) {
     z_call(p0->act_idle, p0);
 }
 
-/* (DC) the rising Altitude Limit rides (Saucer, Parachute, its release): the DS top screen
- * showed the sky above the player; main.c frames the player low on the one TV screen */
-int obj_player_rising_ride(const DcPlayer *p) {
-    return p != NULL && (p->state == Player_State_Saucer || p->state == Player_State_Parachute
-                         || p->state == Player_State_ParachuteRelease);
+/* (DC) the Altitude Limit rides: the DS showed one screen above and one below the player.  Rising on a
+ * saucer the way ahead is above (the window goes up), under a parachute it is below: px for
+ * camera_set_window_bias */
+s32 obj_player_ride_bias(const DcPlayer *p) {
+    if (p == NULL)
+        return 0;
+    if (p->state == Player_State_Saucer)
+        return -0x38;
+    if (p->state == Player_State_Parachute || p->state == Player_State_ParachuteRelease)
+        return 0x38;
+    return 0;
 }

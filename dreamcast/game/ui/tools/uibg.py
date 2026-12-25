@@ -312,11 +312,27 @@ def results_bgs(narc, out):
 # NaviB box and the face crop (DS sub-screen px).  The box is the BOSS frame of
 # <c>_b_b.bbg (dark inner panel: digit slot, BOSS, boss icon, health gauge); the
 # NaviB sprites are drawn over it at their original sub-screen positions.
-PANEL_RECT = (16, 79, 121, 135)   # the inner BOSS box of <c>_b_b.bbg (DS sub-screen px)
+PANEL_RECT = (16, 80, 120, 133)   # the inner BOSS box of <c>_b_b.bbg (DS sub-screen px)
 FACE_RECT = (12, 0, 116, 80)     # head and gestures: this part of the 128x128 face frame (DS px)
 FACE_POS = (128, 48)              # NaviMsg_Create bg1: the face frame at sub-screen (16, 6) tiles
 BOSS_SEQS = (0, 1, 9, 10, 11, 12, 13)   # NaviMsgFace_StartIdle 0, Blink 1, boss SetFaceAnim 9/0xb/0xc/0xd, create 10
 BOSS_MSGS = (15, 16, 17, 18, 19)        # NaviMsg_ShowMessage 0xf..0x13 (and the create panel 0xf)
+
+
+def cut_border(rows):
+    """the box alone: the cream frame left in its rounded corners (reached from the picture's corners through
+    one colour) becomes transparent"""
+    h, w = len(rows), len(rows[0])
+    for cy, cx in ((0, 0), (0, w - 1), (h - 1, 0), (h - 1, w - 1)):
+        c, todo = rows[cy][cx], [(cy, cx)]
+        if not c or c == rows[0][w // 2]:
+            continue
+        while todo:
+            y, x = todo.pop()
+            if 0 <= y < h and 0 <= x < w and rows[y][x] == c:
+                rows[y][x] = 0
+                todo += [(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)]
+    return rows
 
 
 def navi(rom, navi_dir, out):
@@ -351,7 +367,7 @@ def navi(rom, navi_dir, out):
             faces.append((f, fW, fH, fpx, slot(fpal, fb["pofs"])))
         face_rect = FACE_RECT
         for lang in LANGS:
-            imgs = [(expand(bW, bH, bpx, sub, panel), 0, 0), (expand(lW, lH, lpx, sub, bal), 0, 0)]
+            imgs = [(cut_border(expand(bW, bH, bpx, sub, panel)), 0, 0), (expand(lW, lH, lpx, sub, bal), 0, 0)]
             for m in BOSS_MSGS:
                 mb, mW, mH, mpx, mpal = bbg_load(open(os.path.join(navi_dir, "msg_%s" % c, "%s%02d.bbg" % (lang, m)), "rb").read(), 400)
                 imgs.append((expand(mW, mH, mpx, slot(mpal, mb["pofs"])), 0, 0))

@@ -142,6 +142,8 @@ typedef struct MnSpr {
     u16 alpha;       /* 0..16, 16 opaque (blend effects) */
     u8 oam;          /* AnimatorSprite.oamPrio (unk46, Oam_AllocObj's list): lower is in front; draw
                       * order among equal values (the first drawn in front) */
+    u16 pal_image;   /* not 0: drawn with the palette of that image (an OBJ palette row loaded from another
+                      * animation, NaviM_Create) */
 } MnSpr;
 void AnimatorSprite_Init(MnSpr *s, const MnRes *r, u16 anim, u32 flags, int engine);
 void AnimatorSprite_SetAnimation(MnSpr *s, u16 anim);
@@ -170,6 +172,7 @@ typedef struct {
     u32 argb;
     u16 image;               /* sprite image index (its palette on a PAL4 page) */
     u8 oam;                  /* the sprite's oamPrio (MnSpr.oam) */
+    u16 pal_image;           /* MnSpr.pal_image */
 } MnQuad;
 enum { MNQ_SPRITE, MNQ_BG, MNQ_FLAT, MNQ_3D, MNQ_AFFINE };   /* MNQ_3D: marker of the 3D layer in the order */
 #define MN_MAX_QUADS 768
@@ -315,8 +318,6 @@ typedef struct {
     s32 st_widths[47];              /* data_ov001_02316028 */
     u16 vmu_pal[16];
     u8 vmu_icon[512];
-    u8 vmu_lcd[4][192];   /* VMU screen pictures (SAVE_LCD_*); optional section */
-    u8 has_lcd;
     int ok;
 } MnData;
 extern MnData g_mn_data;
@@ -407,6 +408,7 @@ void NaviM_StartCounter(void);
 void NaviM_StartEmeraldAppear(void);
 BOOL NaviM_IsCounting(void);
 void ZoneActSelect_Create(s32 a, s32 b, s32 c);
+extern int g_navi_panel_hidden;
 void mn_navi_compose(void);
 void mn_navi_compose_ex(int actsel);   /* actsel: the act select layout */
 int mn_navi_state(int *face, int *panel, int *alpha);
