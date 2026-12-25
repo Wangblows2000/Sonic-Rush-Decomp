@@ -400,6 +400,28 @@ int main(int argc, char **argv) {
     tap(IN_JUMP);
     run(55, 0, 0);
     CHECK((gSaveData.unk8 & 2) == 2);
+    /* AIR DASH -> ON, BOSS GAUGE -> VMU+TV (the port's own entries) */
+    tap(IN_DOWN);
+    run(3, 0, 0);
+    tap(IN_JUMP);
+    run(36, 0, 0);
+    tap(IN_LEFT);
+    run(3, 0, 0);
+    dump("32b_options_air_dash");
+    tap(IN_JUMP);
+    run(55, 0, 0);
+    CHECK((gSaveData.padD1 & SAVE_OPT_JUMP_DASH) != 0);
+    tap(IN_DOWN);
+    run(3, 0, 0);
+    tap(IN_JUMP);
+    run(36, 0, 0);
+    tap(IN_RIGHT);
+    run(3, 0, 0);
+    dump("32c_options_boss_gauge");
+    tap(IN_JUMP);
+    run(55, 0, 0);
+    dump("32d_options_list");
+    CHECK((gSaveData.padD1 & SAVE_OPT_GAUGE_SCREEN) != 0);
     /* SOUND TEST: RIGHT twice, A plays track 2 */
     tap(IN_DOWN);
     run(3, 0, 0);
@@ -424,7 +446,7 @@ int main(int argc, char **argv) {
     t = run_until_scene("TitleMenu", 60);
     CHECK(t >= 0);
     memset(&gSaveData, 0, sizeof(gSaveData));
-    CHECK(save_load() == SAVE_OK && (gSaveData.unk8 & 3) == 3);
+    CHECK(save_load() == SAVE_OK && (gSaveData.unk8 & 3) == 3 && (gSaveData.padD1 & 3) == 3);
     printf("options: easy + no time limit saved, sound test played track %d\n", s_st_index);
 
     printf("menus host test: %d/%d checks passed\n", checks - fails, checks);

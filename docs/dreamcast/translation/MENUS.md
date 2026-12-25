@@ -45,6 +45,7 @@ test. Integrated in the game and played in Flycast (REGRESSION.md); not run on r
 | `test/test_vs.c` | Battle Play host test (two pads, Vs CPU) |
 | `mn_options.c` | Options settings / sound test (layout rewritten) |
 | `tools/menudata.py`, `tools/menubg.py` | converters (section 4) |
+| `tools/optart.py` | the AIR DASH and BOSS GAUGE entries of Options, made from the original sprites (`act__mnu_opti_dc`) |
 | `test/test_menus.c`, `test/mn_raster.h`, `test/link_main.c` | host test, host compositor, KOS link stub |
 | `../save/save.c` | SaveData_* |
 | `../save/save_vmu.c` | VMU backend (KOS) |

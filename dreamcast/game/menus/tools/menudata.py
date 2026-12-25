@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 import menubg  # noqa: E402
+import optart
 
 EXT = ROOT / "extract/eur"
 A9 = (EXT / "arm9/arm9.bin").read_bytes()
@@ -328,6 +329,7 @@ def build(out):
     # the sound test track list (gOptionsFileTable entry 15), copied unchanged
     shutil.copyfile(EXT / "files/st/sound_test.sld", out / "sound_test.sld")
     print("ama: %d" % len(AMA))
+    optart.convert(out.parent / "sprites" / "bac")   # the port's own Options entries
     font8(out)
     extraact(out)
     navi(out)

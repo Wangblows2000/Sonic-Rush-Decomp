@@ -242,7 +242,7 @@ def assemble(root, out, first_read, coverage_exe=None, routes_exe=None):
         D.cp(p, "menus/ama")
     langs = "jpn eng fra deu ita spa".split()
     menu_sprites = ("act__title act__title_eng act__mnu_titl act__mnu_titl_eng act__mnu_psel act__mnu_psel_eng "
-                    "act__mnu_opti_eng act__font_opti_sound act__mnu_opti act__mnu_opti_sou act__mnu_opti_sou_jpn "
+                    "act__mnu_opti_eng act__mnu_opti_dc act__font_opti_sound act__mnu_opti act__mnu_opti_sou act__mnu_opti_sou_jpn "
                     "act__mnu_opti_sou_eng act__mnu_opti_sou_fra act__mnu_opti_sou_deu act__mnu_opti_sou_ita "
                     "act__mnu_opti_sou_spa act__title_demo act__title_demo_eng act2__zmap__zmap_map_icon "
                     "act2__zmap__zmap_scroll_arrow act2__zmap__zmap_act act2__zmap__font_zmap_act_num "

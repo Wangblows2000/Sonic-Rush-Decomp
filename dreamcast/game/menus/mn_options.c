@@ -15,6 +15,9 @@
  * ACT / BOSS -> Options_ExitToTimeAttackMenuMode2 / 3; the way back is
  * Options_StartFromRecords (page 0 child 0) and Options_StartFromZoneMapPauseChoice2 / 3
  * (page 1 child 0 / 1), as OptionsMenu_Create(.., page, child) in the original.
+ * AIR DASH and BOSS GAUGE (native, gSaveData.padD1) are list entries with a page of two choices like
+ * TIME LIMIT; their sprites are made from the original's (tools/optart.py). The list is one entry longer
+ * than the DS's longest, so the banner stands under it (OPT_BANNER_DY).
  * Not available: DOWNLOAD DEMO (DS wireless).
  * Touch -> pad: list = UP/DOWN + A, back button = B, choice buttons =
  * LEFT/RIGHT + A, sound test arrows = LEFT/RIGHT, play = A, stop = B.
@@ -22,9 +25,13 @@
 #include <stdlib.h>
 #include "mn_internal.h"
 
-enum { OPT_PLAYER_DATA, OPT_DIFFICULTY, OPT_TIME_LIMIT, OPT_SOUND_TEST, OPT_ERASE, OPT_COUNT };
-enum { PG_LIST, PG_DIFFICULTY, PG_TIME_LIMIT, PG_ERASE1, PG_ERASE2, PG_SOUND, PG_PLAYER, PG_TA_KIND };
-#define OPT_NSPR 40
+enum { OPT_PLAYER_DATA, OPT_DIFFICULTY, OPT_TIME_LIMIT, OPT_AIR_DASH, OPT_BOSS_GAUGE, OPT_SOUND_TEST, OPT_ERASE, OPT_COUNT };
+enum { PG_LIST, PG_DIFFICULTY, PG_TIME_LIMIT, PG_ERASE1, PG_ERASE2, PG_SOUND, PG_PLAYER, PG_TA_KIND, PG_AIR_DASH, PG_BOSS_GAUGE };
+#define OPT_NSPR 44
+#define OPT_BANNER_DY 40
+/* act/mnu_opti_dc (tools/optart.py): + 1 = selected / lit */
+enum { DC_AIR_DASH = 0, DC_BOSS_GAUGE = 2, DC_VAL_VMU = 4, DC_VAL_VMU_TV = 6, DC_Q_AIR_DASH = 8, DC_Q_BOSS_GAUGE = 9,
+       DC_BTN_VMU = 10, DC_BTN_VMU_TV = 12 };
 /* the task states of the original: Options_State_WaitOpenAnims, Options_State_Select, OptionsMenu_State_EnterItem,
  * the page states, OptionsMenu_State_WaitOpenAnims after OptionsMenu_Action_Back, Options_State_Exit,
  * OptionsMenu_State_Unk_ov001_022ccbe0 (after OptionsMenu_Action_ExitOptions) */
@@ -84,7 +91,7 @@ typedef struct {
     s32 anim[OPT_NSPR], ganim[41];
     const MnRes *sres[OPT_NSPR];
     MnRes *res_lang, *res_font, *res_titl;
-    MnRes *res_opti, *res_sou, *res_sou_lang;   /* mnu_opti.bac (cursor frames), mnu_opti_sou(_<lang>).bac */
+    MnRes *res_opti, *res_sou, *res_sou_lang, *res_dc;   /* mnu_opti.bac (cursor frames), mnu_opti_sou(_<lang>).bac */
     MnBgImg *bg[4];
     u8 *sld;
     const SoundTestEntry *tracks;
@@ -110,6 +117,15 @@ static void Options_SetTimeLimit(OptionsWork *p, s32 v) {
         p->tl_choice = v;
         SaveData_SetTimeLimit(v);
     }
+}
+
+/* the native settings: gSaveData.padD1, committed with the rest on the way out */
+static BOOL opt_flag(u32 bit) { return (gSaveData.padD1 & bit) != 0; }
+static void opt_set_flag(u32 bit, BOOL on) {
+    if (on)
+        gSaveData.padD1 |= bit;
+    else
+        gSaveData.padD1 &= ~bit;
 }
 
 static void Options_LoadSettingsFromSave(OptionsWork *p) {
@@ -267,7 +283,7 @@ static void opt_anims_open(OptionsWork *w, int reverse) {
     opt_anim(w, &w->apage, AS_PG_OPEN, m);
     opt_anim(w, &w->aback, AS_BK_OPEN, m);
     for (i = 0; i < w->nitems; i++)
-        opt_anim(w, &w->ait[i], (i == w->sel ? AS_OPEN_SEL : AS_OPEN_UNSEL) + i, m);
+        opt_anim(w, &w->ait[i], (i == w->sel ? AS_OPEN_SEL : AS_OPEN_UNSEL) + (i < 5 ? i : 5), m);
 }
 
 /* Options_InitSelectAnims */
@@ -330,6 +346,14 @@ static void opt_reset_page(OptionsWork *w) {
         w->page = PG_TIME_LIMIT;
         w->choice = w->tl_choice ? 0 : 1;
         break;
+    case OPT_AIR_DASH:
+        w->page = PG_AIR_DASH;
+        w->choice = opt_flag(SAVE_OPT_JUMP_DASH) ? 0 : 1;
+        break;
+    case OPT_BOSS_GAUGE:
+        w->page = PG_BOSS_GAUGE;
+        w->choice = opt_flag(SAVE_OPT_GAUGE_SCREEN) ? 1 : 0;
+        break;
     case OPT_ERASE:
         w->page = PG_ERASE1;
         w->choice = 1;
@@ -349,6 +373,9 @@ static void opt_reset_page(OptionsWork *w) {
  * of Options_ResetItemPageState), the OPTIONS banner (022cbe50) and the back button
  * (DrawListBackButton, mnu_titl anim 0) at theirs. Draw order = OAM order. */
 static void Options_DrawPage(OptionsWork *w, s32 x, s32 y);
+/* row i: 24 px apart from y 24 as on the DS; seven rows start at y 14 (the panel's top edge) */
+static s32 opt_row_y(const OptionsWork *w, s32 i) { return (w->nitems > 6 ? 14 : 0x18) + i * 0x18; }
+static int opt_row_slot(s32 i) { return i < 5 ? 1 + (int)i : 40 + (int)i - 5; }
 static void Options_Draw(OptionsWork *w) {
     s32 i, y, ox = w->apage.x, oy = w->apage.y, sx = ox < -0x100 ? -0x100 : ox > 0x100 ? 0x100 : ox;
     BOOL ky = w->phase == PH_OPEN || w->phase == PH_EXIT;
@@ -360,25 +387,37 @@ static void Options_Draw(OptionsWork *w) {
     gDisplaySub[2].y = (u16)-oy;
     for (i = 0; i < w->nitems; i++) {
         s32 it = w->items[i], sel = i == w->sel, x = w->ait[i].x;
-        y = ky ? w->ait[i].y : 0x18 + i * 0x18;
+        int row = opt_row_slot(i);
+        y = opt_row_y(w, i);
+        if (ky)   /* the key frames drop row k to 24 (k + 1) */
+            y = y * w->ait[i].y / (0x18 * ((i < 5 ? i : 5) + 1));
         switch (it) {
         case OPT_PLAYER_DATA:
-            opt_spr(w, 1 + i, sel ? 2 : 1, x, y);
+            opt_spr(w, row, sel ? 2 : 1, x, y);
             break;
         /* the value first: the first sprite drawn is in front (OAM order) */
         case OPT_DIFFICULTY:
             opt_spr(w, 6, (w->settings[0] ? 15 : 13) + (sel ? 1 : 0), x - 0x44, y);
-            opt_spr(w, 1 + i, sel ? 4 : 3, x, y);
+            opt_spr(w, row, sel ? 4 : 3, x, y);
             break;
         case OPT_TIME_LIMIT:
             opt_spr(w, 7, (w->settings[1] ? 17 : 19) + (sel ? 1 : 0), x - 0x44, y);
-            opt_spr(w, 1 + i, sel ? 6 : 5, x, y);
+            opt_spr(w, row, sel ? 6 : 5, x, y);
+            break;
+        case OPT_AIR_DASH:
+            opt_spr(w, 42, (opt_flag(SAVE_OPT_JUMP_DASH) ? 17 : 19) + (sel ? 1 : 0), x - 0x44, y);
+            opt_spr_r(w, row, w->res_dc, DC_AIR_DASH + (sel ? 1 : 0), x, y, 0);
+            break;
+        case OPT_BOSS_GAUGE:
+            opt_spr_r(w, 43, w->res_dc, (opt_flag(SAVE_OPT_GAUGE_SCREEN) ? DC_VAL_VMU_TV : DC_VAL_VMU) + (sel ? 1 : 0),
+                      x - 0x44, y, 0);
+            opt_spr_r(w, row, w->res_dc, DC_BOSS_GAUGE + (sel ? 1 : 0), x, y, 0);
             break;
         case OPT_SOUND_TEST:
-            opt_spr(w, 1 + i, sel ? 8 : 7, x, y);
+            opt_spr(w, row, sel ? 8 : 7, x, y);
             break;
         case OPT_ERASE:
-            opt_spr(w, 1 + i, sel ? 10 : 9, x, y);
+            opt_spr(w, row, sel ? 10 : 9, x, y);
             break;
         }
     }
@@ -387,7 +426,7 @@ static void Options_Draw(OptionsWork *w) {
         Options_DrawPage(w, ox, oy);
         w->sprio = 0x60000;
     }
-    opt_spr(w, 0, 0, w->abanner.x, w->abanner.y);                          /* OPTIONS */
+    opt_spr(w, 0, 0, w->abanner.x, w->abanner.y + OPT_BANNER_DY);                          /* OPTIONS */
     opt_spr_r(w, 15, w->res_titl, 0, w->aback.x, w->aback.y, 0);         /* back button */
     w->sprio = 0;
 }
@@ -461,9 +500,20 @@ static void Options_DrawPage(OptionsWork *w, s32 x, s32 y) {
          * erase pages: by the answer), the cursor frame on the hovered one */
         s32 q = 0, l = 0x28, r = 0x2a, litl = 0, litr = 0, cm = 2;
         BOOL show = TRUE;
+        const MnRes *rq = w->res_lang, *rb = w->res_lang;   /* the title's and the buttons' sprites */
         switch (w->page) {
         case PG_DIFFICULTY: q = 0x16; l = 0x28; r = 0x2a; litl = w->diff_choice == 0; litr = w->diff_choice == 1; break;
         case PG_TIME_LIMIT: q = 0x17; l = 0x2c; r = 0x2e; litl = w->tl_choice != 0; litr = w->tl_choice == 0; break;
+        case PG_AIR_DASH:
+            rq = w->res_dc;
+            q = DC_Q_AIR_DASH; l = 0x2c; r = 0x2e;
+            litl = opt_flag(SAVE_OPT_JUMP_DASH); litr = !litl;
+            break;
+        case PG_BOSS_GAUGE:
+            rq = rb = w->res_dc;
+            q = DC_Q_BOSS_GAUGE; l = DC_BTN_VMU; r = DC_BTN_VMU_TV;
+            litr = opt_flag(SAVE_OPT_GAUGE_SCREEN); litl = !litr;
+            break;
         case PG_ERASE1:
         case PG_ERASE2:
             q = w->page == PG_ERASE1 ? 0x19 : 0x1a;
@@ -477,11 +527,11 @@ static void Options_DrawPage(OptionsWork *w, s32 x, s32 y) {
                 show = FALSE;
             break;
         }
-        opt_spr(w, 8, q, x + 0x18, y + 0x18);
+        opt_spr_r(w, 8, rq, q, x + 0x18, y + 0x18, 0);
         if (show) {
             opt_spr_r(w, 20, w->res_opti, 5 + opt_cursor_mode(w, cm), x + (w->choice == 0 ? 0x20 : 0x88), y + 0x50, 0);
-            opt_spr(w, 9, l + (litl ? 1 : 0), x + 0x20, y + 0x50);
-            opt_spr(w, 10, r + (litr ? 1 : 0), x + 0x88, y + 0x50);
+            opt_spr_r(w, 9, rb, l + (litl ? 1 : 0), x + 0x20, y + 0x50, 0);
+            opt_spr_r(w, 10, rb, r + (litr ? 1 : 0), x + 0x88, y + 0x50, 0);
         }
         opt_spr(w, 14, 0x34, x + 0x18, y + 0x98);
     }
@@ -570,33 +620,6 @@ static void opt_back(OptionsWork *w) {   /* OptionsMenu_Action_Back: the page sl
 }
 
 /* One frame: OptionsMenu_UpdateAnims, OptionsMenu_DrawItems, then the input of the state (the DS order) */
-/* native settings under the list: Y and X switch them (gSaveData.padD1, saved with the rest on the way out) */
-static void opt_native(void) {
-    static u8 m[4][192 * 8];
-    static int n[4];
-    int r, x, y;
-    if (n[0] == 0) {
-        n[0] = menus_text_mask("Y:AIR DASH ON JUMP OFF", m[0], 192, 8);
-        n[1] = menus_text_mask("Y:AIR DASH ON JUMP ON", m[1], 192, 8);
-        n[2] = menus_text_mask("X:BOSS GAUGE VMU", m[2], 192, 8);
-        n[3] = menus_text_mask("X:BOSS GAUGE VMU+TV", m[3], 192, 8);
-    }
-    for (r = 0; r < 2; r++) {
-        int on = (gSaveData.padD1 & (r == 0 ? SAVE_OPT_JUMP_DASH : SAVE_OPT_GAUGE_SCREEN)) != 0, i = r * 2 + on;
-        for (y = 0; y < 8; y++)
-            for (x = 0; x < n[i]; x++) {
-                int e = x;
-                if (!m[i][y * 192 + x])
-                    continue;
-                while (e + 1 < n[i] && m[i][y * 192 + e + 1])
-                    e++;
-                mn_emit_flat(MN_ENGINE_P2, 0, (float)(4 + x), (float)(3 + r * 10 + y), (float)(e - x + 1), 1, 0xffffffffu);
-                x = e;
-            }
-    }
-    mn_emit_flat(MN_ENGINE_P2, 0, 0, 0, 186, 24, 0xa0000000u);
-}
-
 static void Options_State_Main(void) {
     OptionsWork *w = TASK_WORK(OptionsWork);
     BOOL done = opt_update_anims(w);
@@ -645,11 +668,6 @@ static void Options_State_Main(void) {
             if (w->sel != old)
                 opt_move(w, old);
         }
-        opt_native();
-        if (gPad.trg & (PAD_X | PAD_Y)) {
-            gSaveData.padD1 ^= (gPad.trg & PAD_Y) ? SAVE_OPT_JUMP_DASH : SAVE_OPT_GAUGE_SCREEN;
-            SysSound_PlaySE(0);
-        }
         if (gPad.trg & PAD_A) {
             opt_enter(w);
         } else if (gPad.trg & PAD_B) {
@@ -663,6 +681,8 @@ static void Options_State_Main(void) {
     switch (w->page) {
     case PG_DIFFICULTY:
     case PG_TIME_LIMIT:
+    case PG_AIR_DASH:
+    case PG_BOSS_GAUGE:
     case PG_ERASE1:
     case PG_ERASE2:
         if (w->chosen != -1) {
@@ -699,6 +719,10 @@ static void Options_State_Main(void) {
                 OptionsMenu_SetDifficultyChoice(w, w->choice);
             else if (w->page == PG_TIME_LIMIT)
                 Options_SetTimeLimit(w, w->choice == 0 ? 1 : 0);
+            else if (w->page == PG_AIR_DASH)
+                opt_set_flag(SAVE_OPT_JUMP_DASH, w->choice == 0);
+            else if (w->page == PG_BOSS_GAUGE)
+                opt_set_flag(SAVE_OPT_GAUGE_SCREEN, w->choice == 1);
             Options_LoadSettingsFromSave(w);
             SysSound_PlaySE(0);
         } else if (gPad.trg & PAD_B) {
@@ -814,6 +838,7 @@ static void Options_Destructor(void) {
     mn_res_free(w->res_opti);
     mn_res_free(w->res_sou);
     mn_res_free(w->res_sou_lang);
+    mn_res_free(w->res_dc);
     for (i = 0; i < 4; i++)
         mn_bg_free(w->bg[i]);
     free(w->sld);
@@ -830,8 +855,7 @@ static void Options_Compose(void) {
     mn_comp_reset(1);
     mn_comp_add(0, 0, 0, 256, 192, 0, 0, 2.5f, 1 << 2, 1);
     mn_comp_add(0, 130, 4, 248, 188, 392, 56, 2.0f, 1 << 3, 1);
-    mn_comp_add(1, 0, 0, 256, 192, 4, 96, 1.5f, 1 << 3, 0);
-    mn_comp_add(MN_ENGINE_P2, 0, 0, 186, 24, 12, 400, 2.0f, 0xf, 0);   /* opt_native: the free place at the bottom left */
+    mn_comp_add(1, 0, 0, 256, 144 + OPT_BANNER_DY + 32, 4, 80, 1.5f, 1 << 3, 0);   /* down to the banner's end */
 }
 
 static OptionsWork *Options_Create(void);
@@ -869,6 +893,7 @@ static OptionsWork *Options_Create(void) {
         char p2[48];
         w->res_opti = mn_res_load("act/mnu_opti.bac");
         w->res_titl = mn_res_load("act/mnu_titl.bac");
+        w->res_dc = mn_res_load("act/mnu_opti_dc.bac");
         w->res_sou = mn_res_load("act/mnu_opti_sou.bac");
         snprintf(p2, sizeof(p2), "act/mnu_opti_sou_%s.bac", lang[mn_lang()]);
         w->res_sou_lang = mn_res_load(p2);
@@ -904,6 +929,8 @@ static OptionsWork *Options_Create(void) {
     w->items[w->nitems++] = OPT_PLAYER_DATA;
     w->items[w->nitems++] = OPT_DIFFICULTY;
     w->items[w->nitems++] = OPT_TIME_LIMIT;
+    w->items[w->nitems++] = OPT_AIR_DASH;
+    w->items[w->nitems++] = OPT_BOSS_GAUGE;
     if (gSaveData.unk8 & 0x200)   /* Options_IsSoundTestUnlocked */
         w->items[w->nitems++] = OPT_SOUND_TEST;
     w->items[w->nitems++] = OPT_ERASE;

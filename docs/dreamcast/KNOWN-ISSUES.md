@@ -34,8 +34,8 @@ Test method and latest results: REGRESSION.md. Building: BUILD.md.
 - VMU screens: the SEGA / Sonic Team picture during the opening only, the Sonic Rush logo on every screen
   that is not gameplay, the playing character in a stage (each Battle player's own). In a boss fight the
   first controller's VMU shows the boss's hit points and the gauge leaves the TV; without a VMU screen it
-  stays there. X in Options shows it on both (useful in emulators that hide the VMU).
-- Y in Options puts the air dash / homing attack on a second press of the jump button (off by default).
+  stays there. Options > BOSS GAUGE: VMU+TV shows it on both (useful in emulators that hide the VMU).
+- Options > AIR DASH: ON puts the air dash / homing attack on a second press of the jump button (off by default).
 - The save-space notice shows on the title screen only when no VMU has the 17 free blocks.
 - Altitude Limit: the camera shows more above on rocket platforms and more below on parachutes.
 - Battle Play (DS wireless VS) is two players on one Dreamcast (split screen, controller ports A and
