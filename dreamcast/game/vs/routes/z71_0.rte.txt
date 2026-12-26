@@ -1,5 +1,5 @@
 z71 chara 0: GOAL, line 0 15043 frames (4:10.71), 114 lines, 55229 points, 90 trials (last 0 passed), 219.5 s
-key 2f6be667, version 5, source 9ce03fa565306d09 (re-keyed: line 0 replays frame for frame), tool 5776dea2cbab4d44
+key 27b10a41, version 5, source 4aafb89789cfa3f3 (re-keyed: line 0 replays frame for frame), tool 5776dea2cbab4d44
 line 0: 15043 frames from 128,640 to 34928,2760, 0 to the goal after
 line 1: 99 frames from 10436,2379 to 10384,2158, 10660 to the goal after
 line 2: 40 frames from 10064,2491 to 10212,2048, 10640 to the goal after

@@ -109,6 +109,67 @@ static void *slurp(const char *path, size_t *n) {
     return b;
 }
 
+static void flash_load(BossModelRes *r, const char *model_path) {
+    char path[200];
+    u8 *b;
+    size_t n;
+    u32 i, k;
+    size_t len = strlen(model_path);
+    if (len < 5 || len >= sizeof(path) || strcmp(model_path + len - 4, ".dcm") != 0)
+        return;
+    strcpy(path, model_path);
+    strcpy(path + len - 4, ".bpl");
+    b = (u8 *)slurp(path, &n);
+    if (b == NULL)
+        return;
+    memcpy(&k, b + 4, 4);
+    if (n < 8 || memcmp(b, "BPL1", 4) != 0 || 8 + (size_t)k * 16 > n || (r->flash = calloc(k ? k : 1, sizeof(*r->flash))) == NULL) {
+        free(b);
+        return;
+    }
+    r->n_flash = k;
+    for (i = 0; i < k; i++) {
+        u32 e[4];
+        memcpy(e, b + 8 + i * 16, 16);
+        r->flash[i].names = e[0];
+        r->flash[i].file = (u16)e[1];
+        r->flash[i].tex = (u16)(e[1] >> 16);
+#ifdef _arch_dreamcast
+        if (e[2] != 0 && e[2] + e[3] <= n && g_boss_upload_textures) {
+            pvr_ptr_t p = pvr_mem_malloc(e[3]);
+            if (p == NULL) {
+                printf("boss: no VRAM for %s\n", path);
+                break;
+            }
+            pvr_txr_load(b + e[2], p, e[3]);
+            r->flash[i].vram = (void *)p;
+        }
+#endif
+    }
+    memcpy(r->own, r->mdl.tex_vram, sizeof(r->own));
+    free(b);
+}
+void boss_res_palette(BossModelRes *r, const char *names, u16 file) {
+    u32 i, a = (u32)strtoul(names + sizeof("data_ov000_") - 1, NULL, 16);
+    for (i = 0; i < r->n_flash; i++)
+        if (r->flash[i].names == a && r->flash[i].file == file && r->flash[i].tex < 64)
+            r->mdl.tex_vram[r->flash[i].tex] = r->flash[i].vram ? r->flash[i].vram : r->own[r->flash[i].tex];
+}
+static void flash_free(BossModelRes *r) {
+    if (r->flash == NULL)
+        return;
+    memcpy(r->mdl.tex_vram, r->own, sizeof(r->own));   /* dcm_model_free frees the package's */
+#ifdef _arch_dreamcast
+    {
+        u32 i;
+        for (i = 0; i < r->n_flash; i++)
+            if (r->flash[i].vram)
+                pvr_mem_free((pvr_ptr_t)r->flash[i].vram);
+    }
+#endif
+    free(r->flash);
+}
+
 int boss_res_load_model(BossModelRes *r, const char *file) {
     char path[192];
     size_t n;
@@ -124,6 +185,8 @@ int boss_res_load_model(BossModelRes *r, const char *file) {
             memcpy(alt, path, len - 4);
             strcpy(alt + len - 4, "_p1.dcm");
             r->bytes = slurp(alt, &n);
+            if (r->bytes != NULL && strlen(alt) < sizeof(path))
+                strcpy(path, alt);
         }
     }
     if (r->bytes == NULL)
@@ -140,6 +203,7 @@ int boss_res_load_model(BossModelRes *r, const char *file) {
         return -1;
     }
     r->loaded = 1;
+    flash_load(r, path);
     return 0;
 }
 
@@ -164,6 +228,7 @@ int boss_res_load_anim(BossAnimRes *r, const char *file) {
 }
 
 void boss_res_free_model(BossModelRes *r) {
+    flash_free(r);
     if (r->loaded)
         dcm_model_free(&r->mdl);
     free(r->bytes);

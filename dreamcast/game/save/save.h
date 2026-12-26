@@ -50,7 +50,8 @@ typedef struct SaveData {
     uint16_t unk1A8[2][2][5];  /* +0x1A8 zones 7/8 time records */
     /* data_022c4850: VS */
     uint8_t unk1D0[3];         /* +0x1D0 VS totals */
-    uint8_t pad1D3;
+    uint8_t pad1D3;            /* +0x1D3 unused on the DS; Dreamcast volumes: steps down from full (0..10),
+                                * low nibble music, high nibble sounds and voices */
     SaveVsEntry unk1D4[10];    /* +0x1D4 VS opponents, most recent first */
 } SaveData;
 

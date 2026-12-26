@@ -19,6 +19,8 @@ int  audio_music_play(const char *path, uint32_t loop_start, uint32_t loop_end);
 int  audio_music_prefetch(const char *path);
 /* same with the initial layer volumes (0..127, NNS player volume units) */
 int  audio_music_play_layers(const char *path, uint32_t loop_start, uint32_t loop_end, int vol0, int vol1);
+/* the player's music volume (Options), 0..10 */
+void audio_set_music_master(int level);
 /* NNS_SndPlayerMoveVolume on one layer: linear move to vol (0..127) in `frames` 60 Hz frames */
 void audio_music_layer_volume(int layer, int vol, int frames);
 /* NNS_SndPlayerStopSeq(handle, frames): fade every layer to 0 over `frames`, then stop */

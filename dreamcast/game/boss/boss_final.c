@@ -589,7 +589,8 @@ static void BossF_LoadModelPalettesAll(s32 k, BOOL f) {
         t = data_ov000_023640ec[k];
     else
         t = data_ov000_023640b8[k];
-    Boss_LoadModelPalettes(0, t, f); /* bsf_body, f_00..f_12_1p_pl, slots data_ov000_02363f60, 13 */
+    Boss_LoadModelPalettes(0, t, f);
+    boss_res_palette(&data_ov000_02369b88[1], "data_ov000_02365d6c", t[0]); /* bsf_body, f_00..f_12_1p_pl, slots data_ov000_02363f60, 13 */
 }
 /* BossFPartD8_LoadModelPalettesA (modified) */
 static void BossFPartD8_LoadModelPalettesA(s32 k, BOOL f) {
@@ -598,7 +599,8 @@ static void BossFPartD8_LoadModelPalettesA(s32 k, BOOL f) {
         t = data_ov000_02363e90[k];
     else
         t = data_ov000_02363e84[k];
-    Boss_LoadModelPalettes(1, t, f); /* f_04/f_09/f_05 (fist L), slots data_ov000_02363de8 */
+    Boss_LoadModelPalettes(1, t, f);
+    boss_res_palette(&data_ov000_02369b88[1], "data_ov000_02365d60", t[0]); /* f_04/f_09/f_05 (fist L), slots data_ov000_02363de8 */
 }
 /* BossFPartD8_LoadModelPalettesB (modified) */
 static void BossFPartD8_LoadModelPalettesB(s32 k, BOOL f) {
@@ -607,7 +609,8 @@ static void BossFPartD8_LoadModelPalettesB(s32 k, BOOL f) {
         t = data_ov000_02363e78[k];
     else
         t = data_ov000_02363e6c[k];
-    Boss_LoadModelPalettes(2, t, f); /* f_07/f_10/f_06 (fist R), slots data_ov000_02363df8 */
+    Boss_LoadModelPalettes(2, t, f);
+    boss_res_palette(&data_ov000_02369b88[1], "data_ov000_02365d54", t[0]); /* f_07/f_10/f_06 (fist R), slots data_ov000_02363df8 */
 }
 /* BossF_LoadPalette (modified) */
 static void BossF_LoadPalette(s32 a, s32 b) {
@@ -616,7 +619,8 @@ static void BossF_LoadPalette(s32 a, s32 b) {
         t = &data_ov000_02363ddc[a];
     else
         t = &data_ov000_02363dd0[a];
-    Boss_LoadModelPalettes(3, t, b); /* one palette of bsf_body, slot data_ov000_02363dac */
+    Boss_LoadModelPalettes(3, t, b);
+    boss_res_palette(&data_ov000_02369b88[1], "data_ov000_02365c58", t[0]); /* one palette of bsf_body, slot data_ov000_02363dac */
 }
 
 /* ============================================================ BLDCNT / BLDY */

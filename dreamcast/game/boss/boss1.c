@@ -13,7 +13,7 @@
  *     "neck_ham" node and the hammer's "hammer" node) -> boss_model_joint_world
  *   - ObjRect_*                         -> dreamcast/game/objects (obj_rect.c)
  *   - Sound / NaviMsg / StageShutdown   -> g_boss_hooks
- *   - palette swaps (Boss1_SetPalettes, Boss1_SetFlashPalette) -> state only
+ *   - palette swaps (Boss1_SetPalettes, Boss1_SetFlashPalette) -> texture swaps (boss_res_palette)
  *     (textures are pre-decoded; see BOSSES.md)
  * The zone-5 variant (Boss1_Unk_ov000_022cc6d4: gGameState.unk1C == 4, the
  * missile batteries) is translated where it shares code; its missile object
@@ -96,7 +96,6 @@ static BossAnimRes s_bs5_anim;  /* zone 5 (z53): archive file 9, bs5.nsbca */
 static int s_joint_battery[2] = {-1, -1}; /* bs5_base "base_battery01" / "base_battery02" */
 static dcm_mtx_t s_mtx_slot30;  /* geometry-engine matrix stack slot 0x1e (MTX_STORE in the node callbacks) */
 static int s_joint_neck_ham = -1, s_joint_hammer = -1;
-static int s_pal_flash, s_pal_hurt; /* native: Boss1_SetFlashPalette / Boss1_SetPalettes state */
 
 /* ROM tables (bossdata.bin) */
 #define data_ov000_02362b64 BOSS_DATA(0x02362b64, const u8 *)
@@ -269,17 +268,30 @@ static void Boss1_SetPartAnimation(BossModel *a, const BossAnimRes *b, s32 c, s3
         a->flags[0] |= 4;
 }
 
-/* Boss1_SetPalettes / Boss1_SetFlashPalette: Boss_LoadModelPalettes copies
- * bs1_{neck,ham}_0x_1p[d].nbfp into the models' texture palettes (hurt blink,
- * impact flash).  The Dreamcast textures are pre-decoded ARGB, so only the
- * selection is kept (boss1 state, BOSSES.md "deviations"). */
+/* Boss_LoadModelPalettes: the textures made with these palettes (bossdata.py, <package>.bpl) */
+#define Boss_LoadModelPalettes(model, names, idx, slots, n) boss_res_palette(&data_ov000_02369ad0[model], #names, (idx)[0])
+/* Boss1_SetPalettes (copied): the hurt blink */
 static void Boss1_SetPalettes(s32 idx, s32 flag) {
-    (void)idx;
-    s_pal_hurt = flag;
+    const u16 *t1, *t2;
+    int z5 = Boss1_Unk_ov000_022cc6d4();
+    if (flag) {
+        t1 = z5 ? BOSS_DATA(0x02362c14, const u16(*)[4])[idx] : BOSS_DATA(0x02362bf4, const u16(*)[4])[idx];
+        t2 = z5 ? BOSS_DATA(0x02362ba4, const u16(*)[4])[idx] : BOSS_DATA(0x02362c34, const u16(*)[4])[idx];
+    } else {
+        t1 = z5 ? BOSS_DATA(0x02362c04, const u16(*)[4])[idx] : BOSS_DATA(0x02362bd4, const u16(*)[4])[idx];
+        t2 = z5 ? BOSS_DATA(0x02362c44, const u16(*)[4])[idx] : BOSS_DATA(0x02362c24, const u16(*)[4])[idx];
+    }
+    Boss_LoadModelPalettes(1, data_ov000_02364f9c, t1, data_ov000_02362b74, 4);
+    Boss_LoadModelPalettes(2, data_ov000_02364fac, t2, data_ov000_02362b7c, 4);
 }
+/* Boss1_SetFlashPalette (copied): the hammer's core flashes while it can be hit */
 static void Boss1_SetFlashPalette(s32 idx, s32 flag) {
-    (void)idx;
-    s_pal_flash = flag;
+    const u16 *t;
+    if (flag)
+        t = Boss1_Unk_ov000_022cc6d4() ? BOSS_DATA(0x02362b70, const u16 *) + idx : BOSS_DATA(0x02362b60, const u16 *) + idx;
+    else
+        t = Boss1_Unk_ov000_022cc6d4() ? BOSS_DATA(0x02362b5c, const u16 *) + idx : BOSS_DATA(0x02362b6c, const u16 *) + idx;
+    Boss_LoadModelPalettes(2, data_ov000_02364f08, t, data_ov000_02362b58, 1);
 }
 
 /* Boss1_UpdateCameraShake (copied) */

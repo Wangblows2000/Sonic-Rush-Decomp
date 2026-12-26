@@ -35,7 +35,8 @@ Test method and latest results: REGRESSION.md. Building: BUILD.md.
   that is not gameplay, the playing character in a stage (each Battle player's own). In a boss fight the
   first controller's VMU shows the boss's hit points and the gauge leaves the TV; without a VMU screen it
   stays there. Options > BOSS GAUGE: VMU+TV shows it on both (useful in emulators that hide the VMU).
-- Options > AIR DASH: ON puts the air dash / homing attack on a second press of the jump button (off by default).
+- Options > AIR DASH: ON puts the air dash / homing attack on a second press of the jump button (off by default); in Battle Play too, for both human players.
+- Options > VOLUME: MUSIC and SOUND, 0 to 10 (LEFT / RIGHT); SOUND covers effects and voices. Saved with the options.
 - The save-space notice shows on the title screen only when no VMU has the 17 free blocks.
 - Altitude Limit: the camera shows more above on rocket platforms and more below on parachutes.
 - Battle Play (DS wireless VS) is two players on one Dreamcast (split screen, controller ports A and
@@ -48,9 +49,10 @@ Test method and latest results: REGRESSION.md. Building: BUILD.md.
 - Night Carnival lamps flicker their light cone every other frame while
   touched, exactly as the DS code does; on a TV this reads as 30 Hz flicker
   rather than the DS LCD's half-transparent look.
+- Night Carnival act 2, near the end: sprites reported to vanish (issue #10). The long swings there could
+  unload while their arm was on screen and no longer do; whether that was the reported case is not confirmed.
 - Losing the Boss 7 button-mash clash leaves the boss idle at 1 hit point
   until time over (same as the DS code).
 - Test-only discs (debug start files) continue to Sonic's next stage after
   any boss clear; normal play is not affected.
 - The Battle divider stays 32 px: the PVR clips in 32-px tiles, so two equal views need it.
-- Boss hurt-blink and flash palettes are kept as state only (no palette swap).

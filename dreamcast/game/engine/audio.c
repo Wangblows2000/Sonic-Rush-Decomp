@@ -453,7 +453,9 @@ const AudioStats *audio_stats(void) { return &s_st; }
 static volatile uint32_t s_read_ms = 1000;  /* duration of the reader's last chunk */
 static kthread_t *s_thread, *s_reader;
 
-static int kos_vol(int v127) { return (v127 * s_vol_cur + 63) / 127; }   /* 0..255 */
+static volatile int s_music_master = 10;   /* the player's music volume, 0..10 */
+void audio_set_music_master(int level) { s_music_master = level < 0 ? 0 : level > 10 ? 10 : level; }
+static int kos_vol(int v127) { return (v127 * s_vol_cur + 63) / 127 * s_music_master / 10; }   /* 0..255 */
 
 static void music_destroy_streams(void)
 {

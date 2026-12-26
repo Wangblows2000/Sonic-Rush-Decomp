@@ -422,6 +422,23 @@ int main(int argc, char **argv) {
     run(55, 0, 0);
     dump("32d_options_list");
     CHECK((gSaveData.padD1 & SAVE_OPT_GAUGE_SCREEN) != 0);
+    /* VOLUME: music 8, sounds 9 */
+    tap(IN_DOWN);
+    run(3, 0, 0);
+    tap(IN_JUMP);
+    run(36, 0, 0);
+    tap(IN_LEFT);
+    run(3, 0, 0);
+    tap(IN_LEFT);
+    run(3, 0, 0);
+    tap(IN_DOWN);
+    run(3, 0, 0);
+    tap(IN_LEFT);
+    run(3, 0, 0);
+    dump("32e_options_volume");
+    CHECK(gSaveData.pad1D3 == 0x12);
+    tap(IN_TRICK);
+    run(55, 0, 0);
     /* SOUND TEST: RIGHT twice, A plays track 2 */
     tap(IN_DOWN);
     run(3, 0, 0);
@@ -446,7 +463,7 @@ int main(int argc, char **argv) {
     t = run_until_scene("TitleMenu", 60);
     CHECK(t >= 0);
     memset(&gSaveData, 0, sizeof(gSaveData));
-    CHECK(save_load() == SAVE_OK && (gSaveData.unk8 & 3) == 3 && (gSaveData.padD1 & 3) == 3);
+    CHECK(save_load() == SAVE_OK && (gSaveData.unk8 & 3) == 3 && (gSaveData.padD1 & 3) == 3 && gSaveData.pad1D3 == 0x12);
     printf("options: easy + no time limit saved, sound test played track %d\n", s_st_index);
 
     printf("menus host test: %d/%d checks passed\n", checks - fails, checks);

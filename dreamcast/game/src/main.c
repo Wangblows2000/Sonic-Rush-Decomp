@@ -41,7 +41,17 @@ extern struct { u16 unk0; u32 unk4; u16 unk8; u16 unkA; } boss_gBossStatus;
 #include <math.h>
 
 /* test builds (/cd/debug/frameprof.txt): frame pacing in RAM, summaries at scene changes */
-#define FRAME_BEGIN() do { save_lcd_poll(); frameprof_work_end(); render_begin_frame(); frameprof_frame(); } while(0)
+/* the volumes of Options (gSaveData.pad1D3: steps down from full, low nibble music, high nibble sounds) */
+void snd_drv_set_master(int level);
+static void volume_poll(void)
+{
+    static int last = -1;
+    if(last == gSaveData.pad1D3) return;
+    last = gSaveData.pad1D3;
+    audio_set_music_master(10 - (last & 15));
+    snd_drv_set_master(10 - (last >> 4));
+}
+#define FRAME_BEGIN() do { save_lcd_poll(); volume_poll(); frameprof_work_end(); render_begin_frame(); frameprof_frame(); } while(0)
 /* test builds (/cd/debug/sweep.txt = frames per act, boss acts twice): every act in story order, the
  * special stage after each act 2 of zone 1, the Extra Zone after zf3, again and again; A pressed
  * every 30 frames in the cutscene / special-stage / Extra loops, 99 lives */
@@ -357,8 +367,13 @@ static void place_player_model(s32 x, s32 y, s32 z, dcm_camera_t *cam, dcm_mtx_t
     } else {
         float tx = x / 256.0f - g_cam_x, ty = -(y / 256.0f - g_cam_y);
         dcm_camera_stage(cam);
+        float tz = z / 256.0f;
+        if(g_dcp_world.objmgr & 0x100) {   /* StageObj_Draw3DEx: on the GmkTable boat z is a place on the deck */
+            tz = z / 1024.0f;
+            ty -= (float)((z * 0x80) >> 16);
+        }
         dcm_camera_stage_offaxis(cam, &tx, &ty);
-        dcp_model_matrix(&g_player, tx, ty, z / 256.0f, mdl);   /* z: the gimmicks that take him into the depth (StageObj_Draw3DEx) */
+        dcp_model_matrix(&g_player, tx, ty, tz, mdl);   /* z: the gimmicks that take him into the depth (StageObj_Draw3DEx) */
     }
     dcp_model_lights(&g_player, ghost, lights);
 }
@@ -999,8 +1014,9 @@ static void vs_draw_player(pvr_list_t list, DcPlayer *p, DcpModel *m, int ok)
         dcp_model_draw(m, p, list, &mdl, &cam, &lights);
     }
     tx = p->x / 256.0f - g_cam_x; ty = -(p->y / 256.0f - g_cam_y);
+    if(g_dcp_world.objmgr & 0x100) ty -= (float)((p->z * 0x80) >> 16);
     dcm_camera_stage(&cam); dcm_camera_stage_offaxis(&cam, &tx, &ty);
-    dcp_model_matrix(p, tx, ty, p->z / 256.0f, &mdl); dcp_model_lights(p, 0, &lights);
+    dcp_model_matrix(p, tx, ty, p->z / (g_dcp_world.objmgr & 0x100 ? 1024.0f : 256.0f), &mdl); dcp_model_lights(p, 0, &lights);
     dcp_model_draw(m, p, list, &mdl, &cam, &lights);
 }
 
@@ -1259,6 +1275,9 @@ static MenuRequest run_vs_stage(MenuRequest r)
             run = !paused && go;
             h[0] = ds_pad(in0.held); pr[0] = ds_pad(in0.pressed); rl[0] = ds_pad(in0.released);
             h[1] = ds_pad(in1.held); pr[1] = ds_pad(in1.pressed); rl[1] = ds_pad(in1.released);
+            /* the owner's setting, for the players with a controller */
+            if(run && !g_vs_p1cpu) jump_dash_pad(&g_player, &h[0], &pr[0]);
+            if(run && !r.cpu) jump_dash_pad(&g_player2, &h[1], &pr[1]);
             if(!run) { h[0] = h[1] = pr[0] = pr[1] = rl[0] = rl[1] = 0; }
             else if(r.cpu) {
                 vs_cpu_pad(1, &g_player2, &g_player, &h[1], &pr[1], &rl[1]);   /* the CPU's pad */
@@ -1319,7 +1338,7 @@ static MenuRequest run_vs_stage(MenuRequest r)
             pvr_wait_ready();
             tp2 = timer_us_gettime64();
             zonefx_commit_palettes();
-            save_lcd_poll();
+            save_lcd_poll(); volume_poll();
             render_begin_frame();
             /* OP, PT, TR: player 1's viewport, then player 2's */
             render_begin_list(PVR_LIST_OP_POLY);
@@ -1893,7 +1912,7 @@ int main(int argc, char **argv)
             if(last) { uint64_t d = now_f - last; if(d > g_fmax) g_fmax = d; if(d > 17500) g_fslow++; }
             last = now_f;
         }
-        save_lcd_poll();
+        save_lcd_poll(); volume_poll();
         render_begin_frame();
         /* PVR lists must be opened in order OP, PT, TR (each once per frame).
          * Depth (1/w style, bigger = nearer): bg 0.0005 < OBJ prio 3 < layer B 0.001 < OBJ prio 2 < 3D layer

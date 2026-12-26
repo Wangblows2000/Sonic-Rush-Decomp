@@ -865,6 +865,10 @@ static int load_objdata(int stage) {
     nstages = b[8] | b[9] << 8;
     idlen = b[10] | b[11] << 8;
     TAKE(d->margin, 0xf2);
+    /* SwingSky (0xbd): its arm reaches up to 210 px from the anchor, but the table makes and unloads
+     * it 156 / 164 px outside the view, so a long swing vanished while its arm was still on screen */
+    if (d->margin[0xbd] > 0x20)
+        d->margin[0xbd] = 0x20;
     TAKE(&d->ring_gravity, 2);
     TAKE(d->itembox_rings, 8);
     TAKE(d->itembox_vs, 8);

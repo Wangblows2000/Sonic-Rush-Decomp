@@ -93,6 +93,7 @@ void snd_drv_player_notes(int player, int *tries, int *ok); /* notes of the curr
 /* trace: called when a sequence player ends (arc / id of the request, notes tried / sounding) */
 extern void (*g_snd_seq_end_cb)(int32_t arc, int32_t id, int tries, int ok);
 int  snd_drv_player_active(int player);                 /* SND_GetPlayerStatus bit */
+void snd_drv_set_master(int level);
 void snd_drv_set_player_volume(int player, int db);     /* SND_SetPlayerVolume (extFader, 0.1 dB) */
 void snd_drv_set_player_prio(int player, int prio);     /* SND_SetPlayerChannelPriority */
 void snd_drv_set_track_pan(int player, uint32_t mask, int pan); /* SND_SetTrackPan */

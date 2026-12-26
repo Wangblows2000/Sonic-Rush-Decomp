@@ -263,13 +263,13 @@ static void Player_Action_AttackBounceVel(DcPlayer *w, s32 v) {
 }
 
 /* Boss_LoadModelPalettes: selection state only (pre-decoded textures) */
-static void Boss_LoadModelPalettes(int model, const u32 *names, const u16 *idx, const u16 *slots, u16 n) {
-    (void)names;
-    (void)slots;
+static void boss_palette_state(int model, const u16 *idx, u16 n) {
     (void)n;
     if (model >= 0 && model < 7 && idx != NULL)
         s_pal[model] = idx[0];
 }
+#define Boss_LoadModelPalettes(model, names, idx, slots, n) \
+    (boss_palette_state(model, idx, n), boss_res_palette(&data_ov000_02369b30[model], #names, (idx)[0]))
 
 #define DECL(f) static void f(void *p);
 DECL(Boss4_State_WaitForStart) DECL(Boss4_State_Fight) DECL(Boss4_State_DefeatCamera1)

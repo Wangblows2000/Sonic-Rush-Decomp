@@ -199,7 +199,7 @@ def assemble(root, out, first_read, coverage_exe=None, routes_exe=None):
     for f in ("bossdata.bin", "boss7bac.bin"):
         D.cp(b / "boss" / f, "boss")
     for f in lines(b / "boss" / "assets.txt"):
-        if f.rsplit(".", 1)[-1] in ("dcm", "dca", "dcv", "dcc", "dcp", "dct"):
+        if f.rsplit(".", 1)[-1] in ("dcm", "dca", "dcv", "dcc", "dcp", "dct", "bpl"):
             D.model(Path(f).name)
     for f in ("mod__gmk_rope_c__gmk_rope_c01.dcm mod__gmk_rope_c__gmk_rope_c02.dcm mod__gmk_wheel__gmk_wheel.dcm "
               "mod__gmk_hand__gmk_hand.dcm mod__gmk_table__gmk_table.dcm mod__gmk_slide__gmk_slide.dcm "
@@ -290,7 +290,7 @@ def assemble(root, out, first_read, coverage_exe=None, routes_exe=None):
     D.cptree(X / "sprites", "boss/extra/sprites")
     D.drop_png("boss/extra")
     for f in lines(X / "assets.txt"):
-        if f.rsplit(".", 1)[-1] in ("dcm", "dca", "dcv", "dcc", "dcp", "dct"):
+        if f.rsplit(".", 1)[-1] in ("dcm", "dca", "dcv", "dcc", "dcp", "dct", "bpl"):
             D.model(Path(f).name)
     # special stages
     S = b / "special"

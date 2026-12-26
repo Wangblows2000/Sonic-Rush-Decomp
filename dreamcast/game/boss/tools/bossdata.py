@@ -697,6 +697,82 @@ BOSS_PALETTE_MODELS = [
 ]
 
 
+# The palettes the fights load over the running models (hurt blink, "hit me" flash of the weak point): the
+# original's (names address, count, files) of every such call, by package. The normal-state calls are those of
+# BOSS_PALETTE_MODELS; these are the others (with their own normal state where a call loads a part).
+BOSS_FLASH_CALLS = {
+    # Boss1_SetPalettes(flag 1); Boss1_SetFlashPalette(0 / 1)
+    "mod__bs1_neck__bs1_neck": [(0x02364F9C, 4, ("row", 0x02362BF4, 4))],
+    "mod__bs1_hammer__bs1_hammer": [(0x02364FAC, 4, ("row", 0x02362C34, 4)), (0x02364F08, 1, ("one", 0x02362B6C)),
+                                    (0x02364F08, 1, ("one", 0x02362B60))],
+    "mod__bs1_neck__bs5_neck": [(0x02364F9C, 4, ("row", 0x02362C14, 4))],
+    "mod__bs1_hammer__bs5_hammer": [(0x02364FAC, 4, ("row", 0x02362BA4, 4)), (0x02364F08, 1, ("one", 0x02362B5C)),
+                                    (0x02364F08, 1, ("one", 0x02362B70))],
+    # Boss2_SetPalettes(!4), the head's core
+    "mod__bs2_body__bs2_body": [(0x02365110, 3, ("row", 0x02362E1C, 3))],
+    "mod__bs2_head__bs2_head": [(0x023651C8, 4, ("row", 0x02362E90, 4)), (0x0236510C, 1, ("one", 0x02362DD0)),
+                                (0x0236510C, 1, ("one", 0x02362DE0))],
+    "mod__bs2_neck__bs2_neck": [(0x023650FC, 1, ("one", 0x02362DE8))],
+    "mod__bs2_prop__bs2_prop": [(0x02365108, 1, ("one", 0x02362DE4))],
+    # Boss3_LoadPalettes(1), Boss3_LoadBallPalette(1)
+    "mod__bs3_body__bs3_body": [(0x02365488, 6, ("row", 0x02363160, 6))],
+    "mod__bs3_ball__bs3_ball": [(0x02365414, 1, ("one", 0x02363070))],
+    # Boss4_LoadModelPalettes1..5(1), 1Clash, 2Warn
+    "mod__bs4_body__bs4_body": [(0x02365710, 6, ("row", 0x02363638, 6)), (0x023655EC, 1, ("row", 0x02363620, 6)),
+                                (0x023655EC, 1, ("row", 0x02363650, 6))],
+    "mod__bs4_arm__bs4_arm": [(0x02365700, 4, ("row", 0x023635E0, 4)), (0x02365700, 4, ("row", 0x02363600, 4))],
+    "mod__bs4_ele__bs4_ele": [(0x023655F8, 2, ("row", 0x02363530, 2))],
+    "mod__bs4_rod__bs4_rod": [(0x023655F0, 2, ("row", 0x02363528, 2))],
+    "mod__bs4_enemy__bs4_enemy": [(0x023655E8, 1, ("one", 0x02363514))],
+    # Boss6: hurt blink, the core's white flash
+    "mod__bs6_body__bs6_body": [(0x023658E4, 8, ("row", 0x023638A4, 8)), (0x023657E0, 1, ("one", 0x023636FC))],
+    "mod__bs6_prop01__bs6_prop01": [(0x023657E8, 1, ("one", 0x023636F8))],
+    "mod__bs6_prop02__bs6_prop02": [(0x023657EC, 1, ("one", 0x02363700))],
+    # BossF_LoadModelPalettesAll, BossFPartD8_LoadModelPalettesB / A, BossF_LoadPalette
+    "mod__bsf_body__bsf_body": [(0x02365D6C, 13, ("row", 0x023640EC, 13)), (0x02365D54, 3, ("row", 0x02363E78, 3)),
+                                (0x02365D60, 3, ("row", 0x02363E90, 3)), (0x02365C58, 1, ("one", 0x02363DD0)),
+                                (0x02365C58, 1, ("one", 0x02363DDC))],
+}
+
+
+DCM_NUM_TEXTURES, DCM_OFS_TEXTURES, DCM_OFS_TEXX = 40, 76, 144   # model_format.h dcm_header_t
+
+
+def dcm_textures(path):
+    """[(texture name, palette name, w, h, format, flags, data)] of a version 2 package"""
+    b = open(path, "rb").read()
+    n = struct.unpack_from("<H", b, DCM_NUM_TEXTURES)[0]
+    ot, = struct.unpack_from("<I", b, DCM_OFS_TEXTURES)
+    ox, = struct.unpack_from("<I", b, DCM_OFS_TEXX)
+    out = []
+    for i in range(n):
+        w, h, fmt, fl, ofs, size = struct.unpack_from("<HHHHII", b, ot + 16 * i)
+        nm, pl = (b[ox + 40 * i + k:ox + 40 * i + k + 16].split(b"\0")[0].decode("latin1") for k in (0, 16))
+        out.append((nm, pl, w, h, fmt, fl, b[ofs:ofs + size]))
+    return out
+
+
+def write_flash_file(path, base, sets):
+    """<package>.bpl: "BPL1", u32 n, n x {u32 names address, u16 first file, u16 texture, u32 offset, u32 size}
+    (offset 0: the package's own texture), then the texels (32-byte aligned)."""
+    ents, blob = [], bytearray()
+    start = (8 + 16 * sum(len(v) for v in sets.values()) + 31) & ~31
+    for (names, first), texs in sets.items():
+        for i, data in texs:
+            if data == base[i][6]:
+                ents.append((names, first, i, 0, 0))
+                continue
+            ents.append((names, first, i, start + len(blob), len(data)))
+            blob += data + bytes(-len(data) % 32)
+    out = bytearray(b"BPL1" + struct.pack("<I", len(ents)))
+    for e in ents:
+        out += struct.pack("<IHHII", *e)
+    out += bytes(start - len(out)) + blob
+    with open(path, "wb") as f:
+        f.write(out)
+    return sum(1 for e in ents if e[3]), len(blob)
+
+
 def write_boss_palette_models(extract, models_dir, rom_read):
     """<stem>_p1.dcm (Blaze) of every model of BOSS_PALETTE_MODELS whose palettes differ from the package's own
     (the Sonic ones): returns [(stage key, file)]."""
@@ -723,14 +799,48 @@ def write_boss_palette_models(extract, models_dir, rom_read):
             if d[:4] == b"BTP0":
                 btps.append(matanim.parse_btp(d))
     out = []
+
+    def write_flash(arc, model, pkg_stem, r, tex, own, calls, apply, res, charas, out):
+        """<package>.bpl: the textures of every palette set the fight loads over this package"""
+        base = dcm_textures(os.path.join(models_dir, pkg_stem + ".dcm"))
+        index = {(t[0], t[1]): i for i, t in enumerate(base)}
+        sets = {}
+        for k in charas:
+            for call in calls + BOSS_FLASH_CALLS.get(pkg_stem.replace("_p1", ""), []):
+                pdata = bytearray(res[k])
+                (names_addr, first, names), = apply(pdata, k, [call])
+                if (names_addr, first) in sets:
+                    continue
+                tex["palette_data"] = bytes(pdata)
+                pkg, _, _ = nsbmd2dc.convert_model(r["models"][0], tex, False, nsbmd2dc.pattern_pairs(r["models"][0], tex, btps))
+                tmp = os.path.join(models_dir, "_flash.tmp")
+                with open(tmp, "wb") as f:
+                    f.write(nsbmd2dc.write_dcm(pkg))
+                texs = []
+                for t in dcm_textures(tmp):
+                    i = index.get((t[0], t[1]))
+                    if t[1] not in names or i is None:
+                        continue
+                    if t[2:5] != base[i][2:5] or len(t[6]) != len(base[i][6]):
+                        print("  flash %s %s/%s: another texture format, left out" % (pkg_stem, t[0], t[1]))
+                        continue
+                    texs.append((i, t[6]))
+                sets[names_addr, first] = texs
+                os.remove(tmp)
+        tex["palette_data"] = own
+        n, size = write_flash_file(os.path.join(models_dir, pkg_stem + ".bpl"), base, sets)
+        print("  %s.bpl: %d sets, %d textures, %d bytes" % (pkg_stem, len(sets), n, size))
+        out.append((arc, pkg_stem + ".bpl"))
     for arc, model, stem, calls in BOSS_PALETTE_MODELS:
         files = open_narc(os.path.join(extract, "files", "narc", "%s_act_lz7.narc" % arc)).files
         r = g3d.parse_bmd(open(os.path.join(extract, "files", "mod", model + ".nsbmd"), "rb").read())
         tex = r["tex"]
-        res = {}
-        for k in (0, 1):
-            pdata = bytearray(tex["palette_data"])
-            for names_addr, n, spec in calls:
+        res, own = {}, bytes(tex["palette_data"])
+
+        def apply(pdata, k, some):
+            """the calls' files of character k over the palette data -> [(names address, first file, names)]"""
+            done = []
+            for names_addr, n, spec in some:
                 idxs = ([u16(spec[1] + (k * spec[2] + i) * 2) for i in range(n)] if spec[0] == "row"
                         else [u16(spec[1] + 2 * k)])
                 for i in range(n):
@@ -742,9 +852,16 @@ def write_boss_palette_models(extract, models_dir, rom_read):
                     nxt = min([p["offset"] for p in tex["palettes"].values() if p["offset"] > off] + [len(pdata)])
                     raw = raw[:nxt - off]
                     pdata[off:off + len(raw)] = raw
+                done.append((names_addr, idxs[0], [cstr(u32(names_addr + 4 * i)) for i in range(n)]))
+            return done
+        normal = {}
+        for k in (0, 1):
+            pdata = bytearray(own)
+            normal[k] = apply(pdata, k, calls)
             res[k] = bytes(pdata)
         if res[1] == bytes(tex["palette_data"]):
             print("boss palette %s/%s: Blaze = package palettes" % (arc, stem))
+            write_flash(arc, model, stem, r, tex, own, calls, apply, res, (0, 1), out)
             continue
         print("boss palette %s/%s: Sonic %s the package palettes; writing the Blaze package" %
               (arc, stem, "=" if res[0] == bytes(tex["palette_data"]) else "DIFFERS FROM"))
@@ -755,6 +872,8 @@ def write_boss_palette_models(extract, models_dir, rom_read):
         with open(os.path.join(models_dir, fn), "wb") as f:
             f.write(nsbmd2dc.write_dcm(pkg))
         out.append((arc, fn))
+        write_flash(arc, model, stem, r, tex, own, calls, apply, res, (0,), out)
+        write_flash(arc, model, stem + "_p1", r, tex, own, calls, apply, res, (1,), out)
     return out
 
 

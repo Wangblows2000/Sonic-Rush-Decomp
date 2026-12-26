@@ -425,7 +425,12 @@ static void itempart_state_follow(Obj *p) {
         return;
     p->h.x = p->parent->h.x + (p->h.vel_x << 8);
     p->h.y = p->parent->h.y + (p->h.vel_y << 8);
-    /* (VS mode item cycling not translated) */
+    if ((W.flags & 0x20) == 0)
+        return;
+    /* Battle Play: the icon goes round with the item (ItemBox_State_CycleVsItem): what is shown is given */
+    p->wC++;
+    if (p->spr.anim != g_obj.data.itembox_vs[(p->wC >> 5) & 7] + 2)
+        obj_set_anim(p, (u16)(g_obj.data.itembox_vs[(p->wC >> 5) & 7] + 2));
 }
 /* ItemBox_CreatePart_ov000_0230d930: the icon inside the box */
 static void itembox_icon(Obj *par, s16 vx, s16 vy, u32 k) {
@@ -871,8 +876,26 @@ Obj *goalring_create(ObjParam *p, s32 b, s32 c) {
 /* ============================================================ Marker */
 static void marker_state_main(Obj *w) {
     u8 idx = g_obj_stage.check_idx;
-    if ((W.flags & 0x20) && g_obj.n_players > 1)   /* Battle Play: gone once neither player can still take it */
+    if ((W.flags & 0x20) && g_obj.n_players > 1) {
+        /* Battle Play: gone once neither player can still take it. A marker made again (back on the screen)
+         * is still the one a player has taken: marker_on_hit's marks from the players' checkpoints */
+        int k;
+        for (k = 0; k < 2; k++)
+            if (!(w->vs_touched & (1 << k)) && (w->prm->flags & 0xff) <= g_obj_stage.vs_idx[k]) {
+                if (w->vs_touched == 0) {
+                    w->vs_alt = w->spr;
+                    w->has_vs_alt = 1;
+                    obj_set_anim(w, 2);
+                    w->h.disp_flags |= 4;
+                }
+                w->vs_touched |= (u8)(1 << k);
+                if (w->vs_touched == 3) {
+                    w->has_vs_alt = 0;
+                    w->h.obj_flags |= 2;
+                }
+            }
         idx = g_obj_stage.vs_idx[0] < g_obj_stage.vs_idx[1] ? g_obj_stage.vs_idx[0] : g_obj_stage.vs_idx[1];
+    }
     if (w->spr.anim == 0 && (w->prm->flags & 0xff) <= idx) {
         obj_set_anim(w, 2);
         w->h.disp_flags |= 4;

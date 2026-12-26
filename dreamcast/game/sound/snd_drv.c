@@ -467,10 +467,16 @@ static void player_step_ticks(Player *p) {
     if (!playing) player_shutdown(p);
 }
 
+/* the player's volume for sounds and voices (Options), 0..10: amplitude level / 10 in 0.1 dB */
+static volatile int masterDb;
+void snd_drv_set_master(int level) {
+    static const int16_t db[11] = {-723, -200, -140, -105, -80, -60, -44, -31, -19, -9, 0};
+    masterDb = db[level < 0 ? 0 : level > 10 ? 10 : level];
+}
 static void track_update_channels(Track *t) {
     Player *p = t->player;
     int vol = T->dbsq[t->vol & 127] + T->dbsq[t->expr & 127] + T->dbsq[p->volume & 127];
-    int fader = p->extFader;
+    int fader = p->extFader + masterDb;
     int pitch = (t->bend * (t->bendRange << 6)) >> 7;
     int pan = t->pan;
     if (t->panRange != 127) pan = (pan * t->panRange + 0x40) >> 7;

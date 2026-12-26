@@ -16,7 +16,7 @@
  * Options_StartFromRecords (page 0 child 0) and Options_StartFromZoneMapPauseChoice2 / 3
  * (page 1 child 0 / 1), as OptionsMenu_Create(.., page, child) in the original.
  * AIR DASH and BOSS GAUGE (native, gSaveData.padD1) are list entries with a page of two choices like
- * TIME LIMIT; their sprites are made from the original's (tools/optart.py). The list is one entry longer
+ * TIME LIMIT, VOLUME (native, gSaveData.pad1D3) one with two bars (UP/DOWN, LEFT/RIGHT, heard at once); their sprites are made from the original's (tools/optart.py). The list is longer
  * than the DS's longest, so the banner stands under it (OPT_BANNER_DY).
  * Not available: DOWNLOAD DEMO (DS wireless).
  * Touch -> pad: list = UP/DOWN + A, back button = B, choice buttons =
@@ -25,13 +25,13 @@
 #include <stdlib.h>
 #include "mn_internal.h"
 
-enum { OPT_PLAYER_DATA, OPT_DIFFICULTY, OPT_TIME_LIMIT, OPT_AIR_DASH, OPT_BOSS_GAUGE, OPT_SOUND_TEST, OPT_ERASE, OPT_COUNT };
-enum { PG_LIST, PG_DIFFICULTY, PG_TIME_LIMIT, PG_ERASE1, PG_ERASE2, PG_SOUND, PG_PLAYER, PG_TA_KIND, PG_AIR_DASH, PG_BOSS_GAUGE };
-#define OPT_NSPR 44
-#define OPT_BANNER_DY 40
+enum { OPT_PLAYER_DATA, OPT_DIFFICULTY, OPT_TIME_LIMIT, OPT_AIR_DASH, OPT_BOSS_GAUGE, OPT_VOLUME, OPT_SOUND_TEST, OPT_ERASE, OPT_COUNT };
+enum { PG_LIST, PG_DIFFICULTY, PG_TIME_LIMIT, PG_ERASE1, PG_ERASE2, PG_SOUND, PG_PLAYER, PG_TA_KIND, PG_AIR_DASH, PG_BOSS_GAUGE, PG_VOLUME };
+#define OPT_NSPR 68   /* 44: row 8, 48..67: the steps of the volume bars */
+#define OPT_BANNER_DY 48
 /* act/mnu_opti_dc (tools/optart.py): + 1 = selected / lit */
 enum { DC_AIR_DASH = 0, DC_BOSS_GAUGE = 2, DC_VAL_VMU = 4, DC_VAL_VMU_TV = 6, DC_Q_AIR_DASH = 8, DC_Q_BOSS_GAUGE = 9,
-       DC_BTN_VMU = 10, DC_BTN_VMU_TV = 12 };
+       DC_BTN_VMU = 10, DC_BTN_VMU_TV = 12, DC_VOLUME = 14, DC_Q_VOLUME = 16, DC_BAR_MUSIC = 17, DC_BAR_SOUND = 19, DC_STEP = 21 };
 /* the task states of the original: Options_State_WaitOpenAnims, Options_State_Select, OptionsMenu_State_EnterItem,
  * the page states, OptionsMenu_State_WaitOpenAnims after OptionsMenu_Action_Back, Options_State_Exit,
  * OptionsMenu_State_Unk_ov001_022ccbe0 (after OptionsMenu_Action_ExitOptions) */
@@ -126,6 +126,15 @@ static void opt_set_flag(u32 bit, BOOL on) {
         gSaveData.padD1 |= bit;
     else
         gSaveData.padD1 &= ~bit;
+}
+
+/* the volumes, 0..10 (line 0 music, 1 sounds and voices): gSaveData.pad1D3 keeps the steps down from full */
+static s32 opt_volume(s32 line) {
+    s32 v = 10 - (gSaveData.pad1D3 >> (line * 4) & 15);
+    return v < 0 ? 0 : v;
+}
+static void opt_set_volume(s32 line, s32 v) {
+    gSaveData.pad1D3 = (u8)((gSaveData.pad1D3 & ~(15 << (line * 4))) | (10 - v) << (line * 4));
 }
 
 static void Options_LoadSettingsFromSave(OptionsWork *p) {
@@ -354,6 +363,10 @@ static void opt_reset_page(OptionsWork *w) {
         w->page = PG_BOSS_GAUGE;
         w->choice = opt_flag(SAVE_OPT_GAUGE_SCREEN) ? 1 : 0;
         break;
+    case OPT_VOLUME:
+        w->page = PG_VOLUME;
+        w->choice = 0;
+        break;
     case OPT_ERASE:
         w->page = PG_ERASE1;
         w->choice = 1;
@@ -373,9 +386,12 @@ static void opt_reset_page(OptionsWork *w) {
  * of Options_ResetItemPageState), the OPTIONS banner (022cbe50) and the back button
  * (DrawListBackButton, mnu_titl anim 0) at theirs. Draw order = OAM order. */
 static void Options_DrawPage(OptionsWork *w, s32 x, s32 y);
-/* row i: 24 px apart from y 24 as on the DS; seven rows start at y 14 (the panel's top edge) */
-static s32 opt_row_y(const OptionsWork *w, s32 i) { return (w->nitems > 6 ? 14 : 0x18) + i * 0x18; }
-static int opt_row_slot(s32 i) { return i < 5 ? 1 + (int)i : 40 + (int)i - 5; }
+/* row i: 24 px apart from y 24 as on the DS; seven rows start at y 14 (the panel's top edge), eight are
+ * 23 px apart from y 6 */
+static s32 opt_row_y(const OptionsWork *w, s32 i) {
+    return w->nitems > 7 ? 6 + i * 23 : (w->nitems > 6 ? 14 : 0x18) + i * 0x18;
+}
+static int opt_row_slot(s32 i) { return i < 5 ? 1 + (int)i : i < 7 ? 40 + (int)i - 5 : 44; }
 static void Options_Draw(OptionsWork *w) {
     s32 i, y, ox = w->apage.x, oy = w->apage.y, sx = ox < -0x100 ? -0x100 : ox > 0x100 ? 0x100 : ox;
     BOOL ky = w->phase == PH_OPEN || w->phase == PH_EXIT;
@@ -413,6 +429,9 @@ static void Options_Draw(OptionsWork *w) {
                       x - 0x44, y, 0);
             opt_spr_r(w, row, w->res_dc, DC_BOSS_GAUGE + (sel ? 1 : 0), x, y, 0);
             break;
+        case OPT_VOLUME:
+            opt_spr_r(w, row, w->res_dc, DC_VOLUME + (sel ? 1 : 0), x, y, 0);
+            break;
         case OPT_SOUND_TEST:
             opt_spr(w, row, sel ? 8 : 7, x, y);
             break;
@@ -435,6 +454,22 @@ static void Options_Draw(OptionsWork *w) {
  * header, the choices, the cursor frame of mnu_opti.bac on the hovered one, "A: OK / B: BACK" (anim 0x34)
  * in the footer at (0x18, 0x98); the DS's touch back button (DrawPageBackButton) is not drawn. */
 static void Options_DrawPage(OptionsWork *w, s32 x, s32 y) {
+    if (w->page == PG_VOLUME) {
+        /* two bars in the places of PLAYER DATA's entries */
+        s32 k, i;
+        opt_spr_r(w, 8, w->res_dc, DC_Q_VOLUME, x + 0x18, y + 0x18, 0);
+        opt_spr_r(w, 20, w->res_opti, w->moved < 4 ? 1 : 0, x + 0x38, y + (w->choice == 0 ? 0x40 : 0x58), 0);
+        for (k = 0; k < 2; k++) {
+            s32 yy = y + (k == 0 ? 0x40 : 0x58);
+            for (i = 0; i < 10; i++)
+                opt_spr_r(w, 48 + (int)(k * 10 + i), w->res_dc, DC_STEP + (i < opt_volume(k) ? 1 : 0), x + 0x38 + 3 + 51 + i * 8,
+                          yy + 3 + 3, 0);
+            opt_spr_r(w, 9 + (int)k, w->res_dc, (k == 0 ? DC_BAR_MUSIC : DC_BAR_SOUND) + (w->choice == k ? 1 : 0), x + 0x38,
+                      yy, 0);
+        }
+        opt_spr(w, 14, 0x34, x + 0x18, y + 0x98);
+        return;
+    }
     if (w->page == PG_PLAYER || w->page == PG_TA_KIND) {
         /* OptionsMenu_DrawPage0: PLAYER DATA, BATTLE PLAY RECORD (0x1c) / TIME ATTACK RECORD (0x1f), then
          * ACT (0x22) / BOSS (0x25) under it; the chosen entry flashes (anim + 2, looped) until the exit */
@@ -777,6 +812,29 @@ static void Options_State_Main(void) {
             }
         }
         break;
+    case PG_VOLUME: {
+        s32 v = opt_volume(w->choice);
+        if ((gPad.rep & PAD_UP) && w->choice != 0) {
+            w->choice = 0;
+            w->moved = 0;
+            SysSound_PlaySE(4);
+        } else if ((gPad.rep & PAD_DOWN) && w->choice != 1) {
+            w->choice = 1;
+            w->moved = 0;
+            SysSound_PlaySE(4);
+        } else if ((gPad.rep & PAD_LEFT) && v > 0) {
+            opt_set_volume(w->choice, v - 1);
+            SysSound_PlaySE(4);
+        } else if ((gPad.rep & PAD_RIGHT) && v < 10) {
+            opt_set_volume(w->choice, v + 1);
+            SysSound_PlaySE(4);
+        }
+        if (gPad.trg & (PAD_A | PAD_B)) {
+            SysSound_PlaySE((gPad.trg & PAD_A) ? 0 : 1);
+            opt_back(w);
+        }
+        break;
+    }
     case PG_SOUND: {
         BOOL busy = (gSaveData.unk8 & 0x1000) != 0;   /* Options_IsExtraStoryCleared */
         /* track 100 (AUDIENCE 3) loops: NNS_SndPlayerStopSeqBySeqArcIdx(arc, id, 0x1e) 0x4b frames in */
@@ -931,6 +989,7 @@ static OptionsWork *Options_Create(void) {
     w->items[w->nitems++] = OPT_TIME_LIMIT;
     w->items[w->nitems++] = OPT_AIR_DASH;
     w->items[w->nitems++] = OPT_BOSS_GAUGE;
+    w->items[w->nitems++] = OPT_VOLUME;
     if (gSaveData.unk8 & 0x200)   /* Options_IsSoundTestUnlocked */
         w->items[w->nitems++] = OPT_SOUND_TEST;
     w->items[w->nitems++] = OPT_ERASE;

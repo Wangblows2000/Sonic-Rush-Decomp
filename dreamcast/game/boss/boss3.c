@@ -222,13 +222,13 @@ static void Player_Action_Blank(DcPlayer *s) {
 
 /* Boss_LoadModelPalettes(model, names, indices, slots, n): the .dcm textures are
  * pre-decoded, so only the selection is kept (BOSSES.md) */
-static void Boss_LoadModelPalettes(int model, const u32 *names, const u16 *idx, const u16 *slots, u16 n) {
-    (void)names;
-    (void)slots;
+static void boss_palette_state(int model, const u16 *idx, u16 n) {
     (void)n;
     if (model >= 0 && model < 5 && idx != NULL)
         s_pal[model] = idx[0];
 }
+#define Boss_LoadModelPalettes(model, names, idx, slots, n) \
+    (boss_palette_state(model, idx, n), boss_res_palette(&data_ov000_02369b18[model], #names, (idx)[0]))
 
 /* sound handle helpers: Sound_PlaySeqArc(handle, 0, id), NNS_SndPlayerStopSeq + ReleaseSeq */
 #define SndPlayHandle(h, id) boss_sfx_handle((h), (id))

@@ -585,6 +585,10 @@ static int om_place(const ObjModelView *v, const dcm_model_t *m, int k, dcm_mtx_
     tx = (float)v->x / 256.0f - g_cam_x;
     ty = (float)(v->y + k * v->rep_dy) / 256.0f - g_cam_y;
     tz = (float)v->z / 256.0f;
+    if (W.objmgr & 0x100) {   /* StageObj_Draw3DEx: on the GmkTable z is a place on the deck */
+        tz = (float)v->z / 1024.0f;
+        ty += (float)((v->z * 0x80) >> 16);
+    }
     if (tx + r < -32.0f || tx - r > VIEW_W + 32.0f || ty + r < -32.0f || ty - r > VIEW_H + 32.0f)
         return 0;
     ty = -ty;
@@ -698,6 +702,10 @@ static void spr3d_emit(const Texture *t, int bank, pvr_list_t list, const DsprIm
         tx = (float)px - g_cam_x;
         ty = -((float)py - g_cam_y);
         tz = (float)s_3d.z / 256.0f;
+        if (W.objmgr & 0x100) {   /* as om_place */
+            tz = (float)s_3d.z / 1024.0f;
+            ty -= (float)((s_3d.z * 0x80) >> 16);
+        }
         dcm_camera_stage(&cam);
         if (s_3d.persp)
             dcm_camera_stage_offaxis(&cam, &tx, &ty);

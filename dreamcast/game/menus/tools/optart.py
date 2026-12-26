@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Options sprites for the port's own settings (AIR DASH, BOSS GAUGE), in the style of the original's.
+"""Options sprites for the port's own settings (AIR DASH, BOSS GAUGE, VOLUME), in the style of the original's.
 
 Reads the converted act/mnu_opti_eng.bac (bac2dc.py, from the owner's ROM) and writes a sprite set of the
 same format, sprites/bac/act__mnu_opti_dc: the blank list plate, value box and choice button of the
@@ -8,7 +8,8 @@ original with new text. The letters are drawn here after the original's three te
 
 Animations (mn_options.c, DC_*): 0 / 1 AIR DASH row, 2 / 3 BOSS GAUGE row (plain / selected),
 4 / 5 value VMU, 6 / 7 value VMU+TV, 8 AIR DASH ON JUMP, 9 BOSS GAUGE (page titles),
-10 / 11 button VMU, 12 / 13 button VMU+TV (unlit / lit).
+10 / 11 button VMU, 12 / 13 button VMU+TV (unlit / lit), 14 / 15 VOLUME row, 16 VOLUME (page title),
+17 / 18 MUSIC bar, 19 / 20 SOUND bar (plain / chosen), 21 / 22 one step of a bar (off / on).
 """
 import struct
 
@@ -16,15 +17,20 @@ import struct
 LABEL = {
     "A": "x###x #...# #...# #...# ##### #...# #...# #...# #...#",
     "B": "####x #...# #...# #...# ####x #...# #...# #...# ####x",
+    "C": "x###x #...# #.... #.... #.... #.... #.... #...# x###x",
     "D": "###x. #..## #...# #...# #...# #...# #...# #..## ###x.",
     "E": "##### #.... #.... #.... ####. #.... #.... #.... #####",
     "G": "x###x #...# #.... #.... #.### #...# #...# #...# x###x",
     "H": "#...# #...# #...# #...# ##### #...# #...# #...# #...#",
     "I": "# # # # # # # # #",
+    "L": "#.... #.... #.... #.... #.... #.... #.... #.... #####",
+    "M": "#...# ##.## #x#x# #.#.# #.x.# #...# #...# #...# #...#",
+    "N": "#...# ##..# ##..# #x#.# #.#.# #.#x# #..## #..## #...#",
     "O": "x###x #...# #...# #...# #...# #...# #...# #...# x###x",
     "R": "####x #...# #...# #...# ####x #..x. #..#. #...# #...#",
     "S": "x###x #...# #.... #.... x###x ....# ....# #...# x###x",
     "U": "#...# #...# #...# #...# #...# #...# #...# #...# x###x",
+    "V": "#...# #...# #...# #...# #...# #...# x#.#x .#.#. ..#..",
 }
 # 8 rows (values)
 VALUE = {
@@ -44,6 +50,7 @@ BIG = {
     "H": "##..## ##..## ##..## ##..## ##..## ###### ###### ##..## ##..## ##..## ##..## ##..##",
     "I": "## ## ## ## ## ## ## ## ## ## ## ##",
     "J": "....## ....## ....## ....## ....## ....## ....## ....## ##..## ##..## ###### .####.",
+    "L": "##... ##... ##... ##... ##... ##... ##... ##... ##... ##... ##### #####",
     "M": "##...## ##x.x## ###.### ####### ####### ##x#x## ##.#.## ##.#.## ##.x.## ##...## ##...## ##...##",
     "N": "##..## ##..## ###.## ###.## ###### ###### ###### ##.### ##.### ##..## ##..## ##..##",
     "O": ".####. ###### ##..## ##..## ##..## ##..## ##..## ##..## ##..## ##..## ###### .####.",
@@ -56,6 +63,7 @@ BIG = {
     "+": "...... ...... ...... ..##.. ..##.. ###### ###### ..##.. ..##.. ...... ...... ......",
 }
 ENG_ROW, ENG_VALUE, ENG_TITLE, ENG_BUTTON = (5, 6), (17, 18), 23, (50, 51)   # TIME LIMIT, ON, TIME LIMIT, NO
+ENG_PLAIN_ROW, ENG_BAR = (7, 8), (28, 29)   # SOUND TEST (no value box), BATTLE PLAY RECORD
 
 
 def text_mask(font, s, gap, space):
@@ -118,16 +126,19 @@ def make_images(anim):
     out = []
     # list rows: the TIME LIMIT plate (with its value box) without its text. The strip behind the text keeps
     # its columns' dither: two clean rows above the text, repeated
-    for name in ("AIR DASH", "BOSS GAUGE"):
-        for k in ENG_ROW:
+    def row(name, plates):
+        for k, t in zip(plates, ENG_ROW):
+            text = anim(t)[0]
             rows, ox, oy = anim(k)
-            fill, outline, shadow = rows[6][9], rows[5][9], rows[16][11]   # the T of TIME LIMIT
+            fill, outline, shadow = text[6][9], text[5][9], text[16][11]   # the T of TIME LIMIT
             for y in range(5, 17):
                 for x in range(8, 104):
                     rows[y][x] = rows[4 if y % 2 == 0 else 17][x]
             m, _ = text_mask(LABEL, name, 1, 4)
             draw(rows, m, 9, 6, fill, mix(fill, outline), outline, 1, shadow)
             out.append((rows, ox, oy))
+    row("AIR DASH", ENG_ROW)
+    row("BOSS GAUGE", ENG_ROW)
     # values in the box: centred on x 24 of the value sprites
     for name in ("VMU", "VMU+TV"):
         for k in ENG_VALUE:
@@ -140,11 +151,14 @@ def make_images(anim):
             out.append((rows, -(24 - (w + 2) // 2), oy))
     # page titles: plain white
     src, ox, oy = anim(ENG_TITLE)
-    for name in ("AIR DASH ON JUMP", "BOSS GAUGE"):
+
+    def title(name):
         m, w = text_mask(BIG, name, 2, 5)
         rows = [[0] * w for _ in range(12)]
         draw(rows, m, 0, 0, src[0][0], mix(src[0][0], 0x8000 | 12 << 10 | 22 << 5 | 12), None, 0)
         out.append((rows, -(104 - w // 2), oy))
+    title("AIR DASH ON JUMP")
+    title("BOSS GAUGE")
     # choice buttons: NO without its text (each row's own colours from beside the text)
     for name in ("VMU", "VMU+TV"):
         for k in ENG_BUTTON:
@@ -157,6 +171,25 @@ def make_images(anim):
             m, w = text_mask(BIG, name, 2, 5)
             draw(rows, m, (len(rows[0]) - w) // 2, 8, text[0], mix(*text), text[1], 2)
             out.append((rows, ox, oy))
+    # VOLUME: the row, the title, two bars on the blue plates of PLAYER DATA and the bars' steps
+    row("VOLUME", ENG_PLAIN_ROW)
+    title("VOLUME")
+    for name in ("MUSIC", "SOUND"):
+        for k in ENG_BAR:
+            rows, ox, oy = anim(k)
+            fill, outline = rows[4][17], rows[4][16]   # the B of BATTLE
+            for y in range(3, 14):
+                for x in range(8, 130):
+                    rows[y][x] = rows[y][6 + (x & 1)]
+            m, _ = text_mask(LABEL, name, 1, 4)
+            draw(rows, m, 10, 4, fill, mix(fill, outline), outline, 1)
+            out.append((rows, ox, oy))
+    for on in (0, 1):
+        rows = [[outline] * 7 for _ in range(11)]
+        for y in range(1, 10):
+            for x in range(1, 6):
+                rows[y][x] = fill if on else mix(anim(ENG_BAR[1])[0][8][6], outline)
+        out.append((rows, 0, 0))
     return out
 
 
@@ -170,7 +203,7 @@ def button_colors(rows):
     return fill, outline
 
 
-def write(d, images, W=256, H=256):
+def write(d, images, W=256, H=512):
     d.mkdir(parents=True, exist_ok=True)
     px = [0] * (W * H)
     fb = struct.pack("<4sHHHHHH", b"DSPR", 1, 1, len(images), len(images), len(images), 0) + struct.pack("<HH", W, H)

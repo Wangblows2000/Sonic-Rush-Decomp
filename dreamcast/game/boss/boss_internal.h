@@ -89,7 +89,14 @@ typedef struct BossModelRes {
     dcm_model_t mdl;
     void *bytes;
     int loaded;
+    /* <package>.bpl (bossdata.py): the textures of the palettes the fight loads over the model */
+    struct { u32 names; u16 file, tex; void *vram; } *flash;   /* vram NULL: the package's own texture */
+    u32 n_flash;
+    void *own[64];           /* the package's textures while a flash one stands in mdl.tex_vram */
 } BossModelRes;
+/* Boss_LoadModelPalettes: names = the symbol of the original's palette name table ("data_ov000_02364f9c"),
+ * file = the first palette file of the set */
+void boss_res_palette(BossModelRes *r, const char *names, u16 file);
 typedef struct BossAnimRes {
     dca_set_t set;
     void *bytes;
